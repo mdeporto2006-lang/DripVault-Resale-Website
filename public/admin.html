@@ -90,7 +90,7 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#d9dde2}
   .ap-ticker .mv span::after{content:"·";padding-left:20px}
   @keyframes apTick{to{transform:translateX(-50%)}}
   </style>
-  <div class="tabs" role="group" aria-label="Admin sections"><button class="btn" type="button" data-tab="items" aria-pressed="true">Items</button><button class="btn" type="button" data-tab="text" aria-pressed="false">Page text</button><button class="btn" type="button" data-tab="orders" aria-pressed="false">Orders</button></div>
+  <div class="tabs" role="group" aria-label="Admin sections"><button class="btn" type="button" data-tab="items" aria-pressed="true">Items</button><button class="btn" type="button" data-tab="text" aria-pressed="false">Settings</button><button class="btn" type="button" data-tab="orders" aria-pressed="false">Orders</button></div>
   <style>
   .order{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:10px;display:grid;gap:6px}
   .order .top2{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:baseline}
@@ -104,6 +104,15 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#d9dde2}
     <div id="orderList"><p class="empty">Loading orders…</p></div>
   </section>
   <section id="tabText" hidden aria-label="Page text">
+    <form id="shipForm" class="panel" novalidate style="margin-bottom:16px">
+      <h2 style="font-size:26px">Shipping</h2>
+      <div class="two">
+        <div class="f"><label for="shipFlat">Shipping price ($)</label><input id="shipFlat" type="number" inputmode="decimal" min="0" max="500" step="0.01"><p class="hint">Use 0 to ship every order free.</p></div>
+        <div class="f"><label for="freeOver">Free shipping over ($)</label><input id="freeOver" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Never"><p class="hint">Leave empty to always charge shipping.</p></div>
+      </div>
+      <p class="hint" id="shipPreview" aria-live="polite"></p><p class="err" id="shipErr"></p>
+      <div class="actions"><button class="btn solid" type="submit" id="shipSave">Save shipping</button></div>
+    </form>
     <form id="textForm" class="panel" novalidate>
       <h2 style="font-size:26px">Page text</h2>
       <p class="hint">Change any wording on the store. Empty a box to go back to the original text.</p>
@@ -252,7 +261,7 @@ $('loginForm').addEventListener('submit',async e=>{
 });
 
 async function openApp(){$('login').hidden=true;$('app').hidden=false;
-  try{const [l,c]=await Promise.all([api('list'),api('content').catch(()=>({content:{}}))]);items=l.products||[];draw();drawText(c.content||{})}catch(err){toast(err.message,true)}}
+  try{const [l,c,st]=await Promise.all([api('list'),api('content').catch(()=>({content:{}})),api('settings').catch(()=>({settings:null}))]);items=l.products||[];draw();drawText(c.content||{});drawShip(st.settings)}catch(err){toast(err.message,true)}}
 
 const thumb=p=>{const im=safeImg(p.img);return im?`<img src="${esc(im)}" alt="">`:`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="14" width="32" height="38" rx="6" fill="#4a4d53"/><path d="M16 22l-8 10 6 4 2-4M48 22l8 10-6 4-2-4" fill="#4a4d53"/></svg>`};
 function rowHtml(p){const tot=totalOf(p);
@@ -474,6 +483,24 @@ $('textForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)ret
   try{const d=await api('save-content',{content});drawText(d.content||{});toast('Page text saved, it\'s live')}catch(err){toast(err.message,true)}
   finally{busy=false;$('textSave').disabled=false;$('textSave').textContent='Save page text'}});
 drawText({});
+/* shipping settings */
+function readShip(){const f=$('shipFlat').value.trim(),o=$('freeOver').value.trim();return {shipFlat:f===''?NaN:Number(f),freeOver:o===''?null:Number(o)}}
+function shipPreview(){const s=readShip();let t='';
+  if(!(s.shipFlat>=0))t='Enter a shipping price, or 0 for free shipping.';
+  else if(s.shipFlat===0)t='Every order ships free.';
+  else if(s.freeOver==null)t=`Every order pays ${usd(s.shipFlat)} shipping.`;
+  else if(!(s.freeOver>0))t='Free-shipping amount must be above $0, or leave it empty.';
+  else t=`Orders under ${usd(s.freeOver)} pay ${usd(s.shipFlat)} shipping. ${usd(s.freeOver)} and up ship free.`;
+  $('shipPreview').textContent=t}
+function drawShip(s){$('shipFlat').value=s&&s.shipFlat!=null?s.shipFlat:8;$('freeOver').value=s&&s.freeOver!=null?s.freeOver:'';shipPreview()}
+['shipFlat','freeOver'].forEach(i=>$(i).addEventListener('input',shipPreview));
+$('shipForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;$('shipErr').textContent='';
+  const s=readShip();if(!(s.shipFlat>=0&&s.shipFlat<=500)){$('shipErr').textContent='Shipping price must be between $0 and $500.';$('shipFlat').focus();return}
+  if(s.freeOver!=null&&!(s.freeOver>0)){$('shipErr').textContent='Free-shipping amount must be above $0, or leave it empty.';$('freeOver').focus();return}
+  busy=true;$('shipSave').disabled=true;$('shipSave').textContent='Saving…';
+  try{const d=await api('save-settings',{settings:s});drawShip(d.settings);toast('Shipping saved, checkout uses it now')}catch(err){toast(err.message,true)}
+  finally{busy=false;$('shipSave').disabled=false;$('shipSave').textContent='Save shipping'}});
+drawShip(null);
 
 if(key)api('check').then(openApp).catch(()=>logout());
 }

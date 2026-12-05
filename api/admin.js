@@ -4,12 +4,14 @@
 //   { action: 'save', products: [...] }      -> replaces the item list
 //   { action: 'upload', type, data }         -> stores a photo (base64), returns its URL
 //   { action: 'delete-image', url }          -> removes a photo that is no longer used
+//   { action: 'settings' }                   -> shipping settings
+//   { action: 'save-settings', settings }    -> { shipFlat, freeOver } in dollars; freeOver null = never free
 //   { action: 'orders' }                     -> paid orders, newest first
 //   { action: 'content' }                    -> current page text
 //   { action: 'save-content', content }      -> replaces the page text (empty fields use the built-in wording)
 import { put, del } from '@vercel/blob';
 import { timingSafeEqual, randomBytes } from 'node:crypto';
-import { readProducts, writeProducts, cleanItem, readContent, writeContent, cleanContent } from './_store.js';
+import { readProducts, writeProducts, cleanItem, readContent, writeContent, cleanContent, readSettings, writeSettings, cleanSettings } from './_store.js';
 import { readOrders } from './_orders.js';
 
 export const config = { api: { bodyParser: { sizeLimit: '4mb' } } };
@@ -62,6 +64,13 @@ export default async function handler(req, res) {
         const url = String(body.url || '');
         if (/^https:\/\/[a-z0-9.-]+\.public\.blob\.vercel-storage\.com\/products\//i.test(url)) await del(url);
         return res.status(200).json({ ok: true });
+      }
+      case 'settings':
+        return res.status(200).json({ settings: await readSettings() });
+      case 'save-settings': {
+        const settings = cleanSettings(body.settings);
+        await writeSettings(settings);
+        return res.status(200).json({ ok: true, settings });
       }
       case 'orders':
         return res.status(200).json({ orders: await readOrders() });

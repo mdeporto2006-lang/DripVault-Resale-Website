@@ -4,7 +4,7 @@ import Stripe from 'stripe';
 import { readProducts, writeProducts, cleanItem } from './_store.js';
 
 const ORDERS = 'orders.json';
-export const SHIPPING = { flatCents: 800, freeOverCents: 15000, countries: ['US'] };
+export const SHIPPING = { countries: ['US'] };
 
 export function stripeClient() {
   const key = process.env.STRIPE_SECRET_KEY;

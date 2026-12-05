@@ -449,6 +449,7 @@ void main(){vec2 fc=gl_FragCoord.xy/uDpr;float x=fc.x-uBtn.x*.5-2.;float y=uBtn.
 function setLabel(b,text){const l=b.querySelector('.bl');if(!l){b.textContent=text;return}
   l.classList.add('swap');setTimeout(()=>{l.textContent=text;l.classList.remove('swap')},200)}
 function bumpBag(){const c=$('bagCount');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump');setTimeout(()=>c.classList.remove('bump'),320)}
+let SHIP={shipFlat:8,freeOver:150};
 const bkey=(id,sz)=>id+'|'+sz;
 const bparse=k=>{const i=String(k).indexOf('|');return [Number(String(k).slice(0,i)),String(k).slice(i+1)]};
 const qtyOf=(p,sz)=>{const z=p.sizes.find(x=>x.s===sz);return z?z.q:0};
@@ -493,11 +494,11 @@ function renderBag(){
   const items=bag.map(k=>{const [id,sz]=bparse(k);const p=P.find(x=>x.id===id);return p?{...p,bs:sz,k}:null}).filter(Boolean);
   $('items').innerHTML=items.length?items.map(p=>`<div class="it"><div class="th">${art(p)}</div><div><div class="name">${esc(p.n)}</div><div class="meta">${esc(p.b)} · Size ${esc(p.bs)}${p.color?' · '+esc(p.color):''} · ${esc(p.cond)}</div><button class="rm" type="button" data-rm="${esc(p.k)}">Remove</button></div><span class="price" style="font-size:20px">${usd(p.p)}</span></div>`).join('')
   :`<p class="empty">Your bag is empty. Each piece is one of one, so grab it before someone else does.</p>`;
-  const sub=items.reduce((s,p)=>s+p.p,0),ship=sub===0||sub>=150?0:8;
+  const sub=items.reduce((s,p)=>s+p.p,0),ship=sub===0||SHIP.shipFlat===0||(SHIP.freeOver!=null&&sub>=SHIP.freeOver)?0:SHIP.shipFlat;
   $('sum').innerHTML=`<div><span>Subtotal</span><span>${usd(sub)}</span></div><div><span>Shipping</span><span>${sub===0?'–':ship?usd(ship):'Free'}</span></div>
-  ${sub>0&&sub<150?`<p class="msg">Add ${usd(150-sub)} more for free shipping.</p>`:''}
+  ${ship>0&&SHIP.freeOver!=null?`<p class="msg">Add ${usd(SHIP.freeOver-sub)} more for free shipping.</p>`:''}
   <div class="tot"><span>Total</span><span>${usd(sub+ship)}</span></div>
-  <button class="btn solid" type="button" id="checkout" ${items.length?'':'disabled'}>Checkout</button><p class="msg" id="coMsg" role="status"></p><p class="msg">Payments are handled securely by Stripe. Shipping is added at checkout.</p>`;
+  <button class="btn solid" type="button" id="checkout" ${items.length?'':'disabled'}>Checkout</button><p class="msg" id="coMsg" role="status"></p><p class="msg">Payments are handled securely by Stripe.</p>`;
 }
 function toggle(k){const on=!bag.includes(k),[id,sz]=bparse(k);setBag(k,on);const b=document.querySelector(`.add[data-id="${id}"]`);if(b&&!b.disabled&&b.dataset.s===sz){b.dataset.in=on;setLabel(b,on?'Remove from bag':'Add to bag')}}
 
@@ -611,7 +612,7 @@ function boot(list){P=list.map(norm).filter(Boolean);
 $('grid').innerHTML='<p class="empty">Loading the rail…</p>';
 function loadItems(){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),6000);
  fetch('/api/products',{signal:ctl.signal,cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r.status))
-  .then(d=>{clearTimeout(tm);try{applyText(d&&d.content)}catch(e){}boot(Array.isArray(d&&d.products)?d.products:SEED)}).catch(()=>boot(SEED));}
+  .then(d=>{clearTimeout(tm);try{applyText(d&&d.content)}catch(e){}try{const s=d&&d.shipping;if(s&&Number.isFinite(Number(s.shipFlat)))SHIP={shipFlat:Number(s.shipFlat),freeOver:s.freeOver==null?null:Number(s.freeOver)}}catch(e){}boot(Array.isArray(d&&d.products)?d.products:SEED)}).catch(()=>boot(SEED));}
 $('okClose').addEventListener('click',()=>{$('orderOk').hidden=true});
 {const u=new URLSearchParams(location.search),st=u.get('order'),sid=u.get('session_id');
  if(st)history.replaceState(null,'',location.pathname+location.hash);

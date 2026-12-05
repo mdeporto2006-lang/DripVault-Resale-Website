@@ -63,6 +63,46 @@ export async function writeContent(content) {
   });
 }
 
+// Store settings (shipping), stored as settings.json. Dollars, not cents.
+const SETTINGS_KEY = 'settings.json';
+export const DEFAULT_SETTINGS = { shipFlat: 8, freeOver: 150 };
+
+export function cleanSettings(x) {
+  const out = { ...DEFAULT_SETTINGS };
+  if (!x || typeof x !== 'object') return out;
+  const flat = Math.round(Number(x.shipFlat) * 100) / 100;
+  if (Number.isFinite(flat) && flat >= 0 && flat <= 500) out.shipFlat = flat;
+  if (x.freeOver === null || x.freeOver === '') out.freeOver = null;
+  else {
+    const fo = Math.round(Number(x.freeOver) * 100) / 100;
+    if (Number.isFinite(fo) && fo > 0 && fo <= 100000) out.freeOver = fo;
+  }
+  return out;
+}
+
+export async function readSettings() {
+  const { blobs } = await list({ prefix: SETTINGS_KEY, limit: 5 });
+  const b = blobs.find((x) => x.pathname === SETTINGS_KEY);
+  if (!b) return { ...DEFAULT_SETTINGS };
+  const r = await fetch(`${b.url}?v=${new Date(b.uploadedAt).getTime()}`, { cache: 'no-store' });
+  if (!r.ok) return { ...DEFAULT_SETTINGS };
+  return cleanSettings(await r.json().catch(() => ({})));
+}
+
+export async function writeSettings(settings) {
+  await put(SETTINGS_KEY, JSON.stringify(settings), {
+    access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60,
+  });
+}
+
+// Shipping for a subtotal in cents, using the saved settings.
+export function shippingCents(settings, subtotalCents) {
+  const flat = Math.round(settings.shipFlat * 100);
+  if (flat === 0) return 0;
+  if (settings.freeOver != null && subtotalCents >= Math.round(settings.freeOver * 100)) return 0;
+  return flat;
+}
+
 const TYPES = ['tee', 'hoodie', 'jacket', 'pants', 'sneaker', 'cap'];
 const CATS = ['Tops', 'Outerwear', 'Bottoms', 'Sneakers', 'Headwear'];
 const CONDS = ['Deadstock', 'Like new', 'Gently worn', 'Worn'];
