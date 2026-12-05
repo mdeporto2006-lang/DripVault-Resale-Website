@@ -60,7 +60,19 @@ nav a.lk:hover{text-decoration:underline;text-underline-offset:4px}
 .links{display:flex;flex-wrap:wrap;gap:0 20px}
 .bagbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--chromeBtn);color:#0b0b0d;font:700 16px Epilogue,sans-serif;cursor:pointer;box-shadow:0 2px 0 #5d636c}
 .bagbtn b{background:#0b0b0d;color:#fff;border-radius:999px;min-width:24px;height:24px;display:inline-grid;place-items:center;font-size:13px;padding:0 6px}
-@media(max-width:600px){.links{order:2;width:100%}.bagbtn{order:1}}
+@media(max-width:600px){.links{order:2;width:100%}.bagbtn{order:1}.srchbtn{order:1}}
+.srchbtn{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:999px;border:2px solid #ffffff3a;background:#0b0b0dcc;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;flex:none}
+.srchbtn svg{width:20px;height:20px}
+.srchbtn:hover{border-color:#ffffff88}
+.searchbar{position:fixed;left:0;right:0;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:12px max(5vw,16px);background:#0b0b0df5;border-bottom:2px solid #c9cdd4;box-shadow:0 10px 30px #000a;animation:sbIn .25s cubic-bezier(.2,.8,.2,1)}
+.searchbar[hidden],.qline[hidden]{display:none}
+@keyframes sbIn{from{transform:translateY(-100%)}}
+.searchbar svg{width:22px;height:22px;flex:none;color:var(--soft)}
+.searchbar input{flex:1;min-height:48px;font:16px Epilogue,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:999px;padding:0 18px}
+.searchbar input:focus{border-color:#c9cdd4;outline:none}
+.searchbar .done{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:none;color:var(--ink);font:700 15px Epilogue,sans-serif;cursor:pointer}
+.qline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;font-weight:600}
+.qline button{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 14px Epilogue,sans-serif;cursor:pointer}
 .hero{position:relative;display:grid;gap:18px;padding:8px max(5vw,16px) 32px}
 .hv{position:relative;margin-inline:calc(-1*max(5vw,16px));aspect-ratio:16/9;background:#000;overflow:hidden}
 .hv video{display:block;width:100%;height:100%;object-fit:cover}
@@ -94,11 +106,13 @@ nav a.lk:hover{text-decoration:underline;text-underline-offset:4px}
 .announce .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @keyframes annTick{to{transform:translateX(-50%)}}
 </style>
+<div class="searchbar" id="searchBar" role="search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Search brand, item, color or size" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search the store"><button type="button" class="done" id="closeSearch">Done</button></div>
 <div class="announce" data-k="announce" role="note" hidden></div>
 <header class="top" id="top">
   <nav aria-label="Main">
     <a class="logo" href="#top">DRIPVAULT</a>
     <div class="links"><a class="lk" href="#shop">Shop</a><a class="lk" href="#drop">Next drop</a></div>
+    <button class="srchbtn" id="openSearch" type="button" aria-label="Search" aria-expanded="false" aria-controls="searchBar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
     <button class="bagbtn" id="openBag" aria-label="Open bag">Bag <b id="bagCount">0</b></button>
   </nav>
   <section class="hero" aria-label="Intro">
@@ -182,6 +196,7 @@ select,input{font:16px Epilogue,sans-serif;color:var(--ink);background:var(--car
       <div><h2 data-k="shopTitle">This week's drop</h2><p class="note" data-k="shopNote">The Sp5der hoodie is a real listing. Everything else is a made-up sample with placeholder art.</p></div>
       <span class="meta" id="resultCount" aria-live="polite"></span>
     </div>
+    <p class="qline" id="qline" hidden><span id="qtext"></span><button type="button" id="clearQ">Clear search</button></p>
     <div class="filters">
       <div id="cats" style="display:flex;flex-wrap:wrap;gap:8px" role="group" aria-label="Category"></div>
       <div class="sels">
@@ -451,17 +466,18 @@ function tapAdd(b,e){
 }
 function render(){
   const sz=$('size').value,so=$('sort').value;
-  let list=P.filter(p=>!p.sold&&(cat==='All'||p.c===cat)&&(sz==='Any size'||qtyOf(p,sz)>0));
+  let list=P.filter(p=>!p.sold&&(cat==='All'||p.c===cat)&&(sz==='Any size'||qtyOf(p,sz)>0)&&matchQ(p));
   const sorter={new:(a,b)=>a.d-b.d,low:(a,b)=>a.p-b.p,high:(a,b)=>b.p-a.p,save:(a,b)=>((b.r||b.was||b.p)-b.p)-((a.r||a.was||a.p)-a.p)}[so];
   list.sort(sorter);
-    $('resultCount').textContent=`${list.length} in stock`;
+  $('resultCount').textContent=q?`${list.length} result${list.length===1?'':'s'}`:`${list.length} in stock`;
+  $('qline').hidden=!q;$('qtext').textContent=q?`Results for “${q}”`:'';
   $('grid').innerHTML=list.length?list.map(p=>{const ps=pickSize(p);sel.set(p.id,ps);const inBag=bag.includes(bkey(p.id,ps)),lq=qtyOf(p,ps);return `<article class="card${p.sold?' sold':''}">
     <div class="art">${art(p)}${p.sale?`<span class="sale">${esc(p.sale)}</span>`:''}<span class="badge">${esc(p.cond)}</span>${p.sold?'<span class="stamp">SOLD</span>':''}</div>
     <div class="info"><span class="brand">${esc(p.b)}</span><span class="name">${esc(p.n)}</span>${swatch(p.color)}<div class="szs" role="radiogroup" aria-label="Size for ${esc(p.n)}">${p.sizes.map(z=>`<button type="button" class="sz" role="radio" aria-checked="${z.s===ps}" data-id="${p.id}" data-s="${esc(z.s)}" ${z.q>0?'':'disabled aria-label="'+esc(z.s)+', sold out"'}>${esc(z.s)}</button>`).join('')}</div>
     <span class="left${lq>0&&lq<=2?' low':''}" data-left="${p.id}">${esc(leftText(p,ps))}</span>
     <div class="row"><span class="price">${usd(p.p)}</span>${p.was?`<span class="was" aria-label="was ${usd(p.was)}">${usd(p.was)}</span>`:p.r?`<span class="was">${usd(p.r)} new</span>`:''}</div>
     <button class="add" type="button" data-id="${p.id}" data-s="${esc(ps)}" data-in="${inBag}" ${p.sold?'disabled':''}>${p.sold?'Sold out':`<canvas class="bc" aria-hidden="true"></canvas><span class="bl">${inBag?'Remove from bag':'Add to bag'}</span>`}</button></div></article>`}).join('')
-  :`<p class="empty">Nothing in that size right now. Try another size or category, new pieces land Friday.</p>`;
+  :(q?`<p class="empty">Nothing matches “${esc(q)}”. Try a brand, an item, a color or a size.</p>`:`<p class="empty">Nothing in that size right now. Try another size or category, new pieces land Friday.</p>`);
   if(first&&io&&!reduce){document.querySelectorAll('.card').forEach((c,i)=>{if(c.getBoundingClientRect().top>innerHeight){c.classList.add('pre');c.style.transitionDelay=(i%4)*70+'ms';io.observe(c)}})}
   if(CB)CB.mount();
   first=false;
@@ -484,6 +500,26 @@ function openBag(){lastFocus=document.activeElement;drawer.classList.add('on');s
 function closeBag(){drawer.classList.remove('on');scrim.classList.remove('on');drawer.setAttribute('aria-hidden','true');if(lastFocus)lastFocus.focus()}
 $('cats').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;cat=b.dataset.c;document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.c===cat));render()});
 $('size').addEventListener('change',render);$('sort').addEventListener('change',render);
+/* search: every word must match the item's name, brand, color, category, type, condition or a size in stock */
+let q='',qTimer=0,qScrolled=false;
+const SYN={sneakers:'sneaker',shoes:'sneaker',shoe:'sneaker',kicks:'sneaker',hat:'cap',hats:'cap',hoodies:'hoodie',jackets:'jacket',tees:'tee',shirt:'tee',shirts:'tee',tshirt:'tee',jeans:'pants',denim:'pants',grey:'gray'};
+const SIZE_TOK=/^(xxs|xs|s|m|l|xl|xxl|xxxl|2xl|3xl|os|\d{1,2}(\.5)?)$/;
+function matchQ(p){if(!q)return true;
+  const hay=[p.n,p.b,p.color,p.c,p.t,p.cond,p.sale].join(' ').toLowerCase(),sizes=p.sizes.filter(z=>z.q>0).map(z=>z.s.toLowerCase());
+  let sizeNext=false;
+  for(const w of q.toLowerCase().split(/\s+/).filter(Boolean)){
+    if(w==='size'||w==='sz'){sizeNext=true;continue}
+    const ok=(sizeNext||SIZE_TOK.test(w))?sizes.some(z=>z===w||z.split(/\s+/).includes(w)||(w==='os'&&z==='one size'))
+      :(hay.includes(w)||(SYN[w]&&hay.includes(SYN[w])));
+    sizeNext=false;if(!ok)return false}
+  return true}
+function setQ(v){q=v.trim().slice(0,60);render();if(q&&!qScrolled){qScrolled=true;$('shop').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})}if(!q)qScrolled=false}
+function openSearch(){$('searchBar').hidden=false;$('openSearch').setAttribute('aria-expanded','true');$('q').value=q;$('q').focus()}
+function closeSearch(){$('searchBar').hidden=true;$('openSearch').setAttribute('aria-expanded','false');$('openSearch').focus()}
+$('openSearch').addEventListener('click',openSearch);$('closeSearch').addEventListener('click',closeSearch);
+$('q').addEventListener('input',e=>{clearTimeout(qTimer);qTimer=setTimeout(()=>setQ(e.target.value),120)});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(qTimer);setQ(e.target.value);e.target.blur()}if(e.key==='Escape')closeSearch()});
+$('clearQ').addEventListener('click',()=>{$('q').value='';setQ('');})
 $('grid').addEventListener('click',e=>{
   const c=e.target.closest('.sz');
   if(c&&!c.disabled){const id=+c.dataset.id,sz=c.dataset.s,p=P.find(x=>x.id===id),card=c.closest('.card'),b=card.querySelector('.add');
