@@ -47,7 +47,6 @@ export function cleanItem(x, i) {
     b: str(x.b, 60),
     t: TYPES.includes(x.t) ? x.t : 'tee',
     c: CATS.includes(x.c) ? x.c : 'Tops',
-    s: str(x.s, 20),
     cond: CONDS.includes(x.cond) ? x.cond : 'Like new',
     p,
     d: Number.isFinite(Number(x.d)) ? Number(x.d) : i,
@@ -59,6 +58,19 @@ export function cleanItem(x, i) {
   const sale = str(x.sale, 24);
   if (sale && out.was) out.sale = sale;
   if (img && (/^https:\/\/[a-z0-9.-]+\.public\.blob\.vercel-storage\.com\//i.test(img) || /^\/media\//.test(img))) out.img = img;
-  if (x.sold) out.sold = true;
+  // sizes with how many are left; older items with a single size become [{ s, q: 1 }]
+  const raw = Array.isArray(x.sizes) ? x.sizes : [{ s: x.s, q: x.sold ? 0 : 1 }];
+  const m = new Map();
+  for (const z of raw.slice(0, 30)) {
+    if (!z || typeof z !== 'object') continue;
+    const s = str(z.s, 20) || 'One size';
+    const q = Math.max(0, Math.min(9999, Math.floor(Number(z.q)) || 0));
+    m.set(s, (m.get(s) || 0) + q);
+  }
+  if (!m.size) m.set('One size', 0);
+  out.sizes = [...m].map(([s, q]) => ({ s, q }));
+  const total = out.sizes.reduce((n, z) => n + z.q, 0);
+  out.s = out.sizes.filter((z) => z.q > 0).map((z) => z.s).join(', ');
+  if (total === 0) out.sold = true;
   return out;
 }

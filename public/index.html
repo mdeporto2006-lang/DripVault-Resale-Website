@@ -132,6 +132,12 @@ select,input{font:16px Epilogue,sans-serif;color:var(--ink);background:var(--car
 .brand{font-size:13px;color:var(--soft);font-weight:600}
 .name{font-weight:700;line-height:1.25}
 .meta{font-size:14px;color:var(--soft)}
+.szs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.sz{min-width:44px;min-height:44px;padding:0 10px;border-radius:12px;border:2px solid var(--line);background:var(--card2);color:var(--ink);font:700 14px Epilogue,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s,border-color .2s}
+.sz[aria-checked=true]{background:var(--chromeBtn);color:#0b0b0d;border-color:#e6e9ed}
+.sz:disabled{opacity:.38;text-decoration:line-through;cursor:not-allowed}
+.left{font-size:13px;font-weight:700;color:#d3d6db;min-height:1.3em}
+.left.low{color:#ffd27a}
 .row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:6px 0 10px}
 .price{font:400 24px/1 Anton,sans-serif;white-space:nowrap}
 .was{font-size:14px;color:var(--soft);text-decoration:line-through;white-space:nowrap}
@@ -278,10 +284,10 @@ try{bag=JSON.parse(localStorage.getItem('dv-bag')||'[]');if(!Array.isArray(bag))
 const save=()=>{try{localStorage.setItem('dv-bag',JSON.stringify(bag))}catch(e){}};
 
 /* hero stats from the listings */
-function stats(){const av=P.filter(p=>!p.sold),rv=av.filter(p=>p.r);$('stAvail').textContent=av.length;$('stSave').textContent=rv.length?Math.round(rv.reduce((s,p)=>s+(1-p.p/p.r),0)/rv.length*100)+'%':'–';$('stFrom').textContent=av.length?usd(Math.min(...av.map(p=>p.p))):'–'}
+function stats(){const av=P.filter(p=>!p.sold),rv=av.filter(p=>p.r);$('stAvail').textContent=av.reduce((n,p)=>n+p.total,0);$('stSave').textContent=rv.length?Math.round(rv.reduce((s,p)=>s+(1-p.p/p.r),0)/rv.length*100)+'%':'–';$('stFrom').textContent=av.length?usd(Math.min(...av.map(p=>p.p))):'–'}
 /* filters */
 $('cats').innerHTML=CATS.map(c=>`<button class="chip" type="button" data-c="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
-function sizes(){const cur=$('size').value;$('size').innerHTML=['Any size',...new Set(P.filter(p=>!p.sold).map(p=>p.s))].map(s=>`<option>${esc(s)}</option>`).join('');if([...$('size').options].some(o=>o.value===cur))$('size').value=cur}
+function sizes(){const cur=$('size').value;$('size').innerHTML=['Any size',...new Set(P.flatMap(p=>p.sizes.filter(z=>z.q>0).map(z=>z.s)))].map(s=>`<option>${esc(s)}</option>`).join('');if([...$('size').options].some(o=>o.value===cur))$('size').value=cur}
 
 const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.remove('pre');io.unobserve(e.target)}}),{rootMargin:'0px 0px -40px'}):null;
 /* 3D liquid chrome Add to bag buttons: one shared WebGL renderer, raymarched chrome capsule.
@@ -403,10 +409,17 @@ void main(){vec2 fc=gl_FragCoord.xy/uDpr;float x=fc.x-uBtn.x*.5-2.;float y=uBtn.
 function setLabel(b,text){const l=b.querySelector('.bl');if(!l){b.textContent=text;return}
   l.classList.add('swap');setTimeout(()=>{l.textContent=text;l.classList.remove('swap')},200)}
 function bumpBag(){const c=$('bagCount');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump');setTimeout(()=>c.classList.remove('bump'),320)}
-function setBag(id,on){bag=on?(bag.includes(id)?bag:[...bag,id]):bag.filter(x=>x!==id);save();renderBag();bumpBag()}
+const bkey=(id,sz)=>id+'|'+sz;
+const bparse=k=>{const i=String(k).indexOf('|');return [Number(String(k).slice(0,i)),String(k).slice(i+1)]};
+const qtyOf=(p,sz)=>{const z=p.sizes.find(x=>x.s===sz);return z?z.q:0};
+const sel=new Map();
+function pickSize(p){const f=$('size').value,cur=sel.get(p.id);if(cur&&qtyOf(p,cur)>0)return cur;
+  if(f!=='Any size'&&qtyOf(p,f)>0)return f;const z=p.sizes.find(x=>x.q>0);return z?z.s:''}
+function leftText(p,sz){const q=qtyOf(p,sz);return q<=0?'':q===1?`Last one in ${sz}`:`${q} left in ${sz}`}
+function setBag(k,on){bag=on?(bag.includes(k)?bag:[...bag,k]):bag.filter(x=>x!==k);save();renderBag();bumpBag()}
 function tapAdd(b,e){
-  if(b.dataset.busy)return;b.dataset.busy='1';const id=+b.dataset.id,on=b.dataset.in!=='true';
-  setBag(id,on);
+  if(b.dataset.busy)return;const id=+b.dataset.id,sz=b.dataset.s;if(!sz)return;b.dataset.busy='1';const on=b.dataset.in!=='true';
+  setBag(bkey(id,sz),on);
   if(on){
     if(CB)CB.ripple(b,e);
     setTimeout(()=>{if(CB)CB.stop(b);b.dataset.in='true';setLabel(b,'Remove from bag')},reduce?0:950);
@@ -419,15 +432,16 @@ function tapAdd(b,e){
 }
 function render(){
   const sz=$('size').value,so=$('sort').value;
-  let list=P.filter(p=>!p.sold&&(cat==='All'||p.c===cat)&&(sz==='Any size'||p.s===sz));
+  let list=P.filter(p=>!p.sold&&(cat==='All'||p.c===cat)&&(sz==='Any size'||qtyOf(p,sz)>0));
   const sorter={new:(a,b)=>a.d-b.d,low:(a,b)=>a.p-b.p,high:(a,b)=>b.p-a.p,save:(a,b)=>((b.r||b.was||b.p)-b.p)-((a.r||a.was||a.p)-a.p)}[so];
   list.sort(sorter);
     $('resultCount').textContent=`${list.length} in stock`;
-  $('grid').innerHTML=list.length?list.map(p=>{const inBag=bag.includes(p.id);return `<article class="card${p.sold?' sold':''}">
+  $('grid').innerHTML=list.length?list.map(p=>{const ps=pickSize(p);sel.set(p.id,ps);const inBag=bag.includes(bkey(p.id,ps)),lq=qtyOf(p,ps);return `<article class="card${p.sold?' sold':''}">
     <div class="art">${art(p)}${p.sale?`<span class="sale">${esc(p.sale)}</span>`:''}<span class="badge">${esc(p.cond)}</span>${p.sold?'<span class="stamp">SOLD</span>':''}</div>
-    <div class="info"><span class="brand">${esc(p.b)}</span><span class="name">${esc(p.n)}</span><span class="meta">Size ${esc(p.s)}</span>
+    <div class="info"><span class="brand">${esc(p.b)}</span><span class="name">${esc(p.n)}</span><div class="szs" role="radiogroup" aria-label="Size for ${esc(p.n)}">${p.sizes.map(z=>`<button type="button" class="sz" role="radio" aria-checked="${z.s===ps}" data-id="${p.id}" data-s="${esc(z.s)}" ${z.q>0?'':'disabled aria-label="'+esc(z.s)+', sold out"'}>${esc(z.s)}</button>`).join('')}</div>
+    <span class="left${lq>0&&lq<=2?' low':''}" data-left="${p.id}">${esc(leftText(p,ps))}</span>
     <div class="row"><span class="price">${usd(p.p)}</span>${p.was?`<span class="was" aria-label="was ${usd(p.was)}">${usd(p.was)}</span>`:p.r?`<span class="was">${usd(p.r)} new</span>`:''}</div>
-    <button class="add" type="button" data-id="${p.id}" data-in="${inBag}" ${p.sold?'disabled':''}>${p.sold?'Sold out':`<canvas class="bc" aria-hidden="true"></canvas><span class="bl">${inBag?'Remove from bag':'Add to bag'}</span>`}</button></div></article>`}).join('')
+    <button class="add" type="button" data-id="${p.id}" data-s="${esc(ps)}" data-in="${inBag}" ${p.sold?'disabled':''}>${p.sold?'Sold out':`<canvas class="bc" aria-hidden="true"></canvas><span class="bl">${inBag?'Remove from bag':'Add to bag'}</span>`}</button></div></article>`}).join('')
   :`<p class="empty">Nothing in that size right now. Try another size or category, new pieces land Friday.</p>`;
   if(first&&io&&!reduce){document.querySelectorAll('.card').forEach((c,i)=>{if(c.getBoundingClientRect().top>innerHeight){c.classList.add('pre');c.style.transitionDelay=(i%4)*70+'ms';io.observe(c)}})}
   if(CB)CB.mount();
@@ -435,8 +449,8 @@ function render(){
 }
 function renderBag(){
   $('bagCount').textContent=bag.length;
-  const items=bag.map(id=>P.find(p=>p.id===id));
-  $('items').innerHTML=items.length?items.map(p=>`<div class="it"><div class="th">${art(p)}</div><div><div class="name">${esc(p.n)}</div><div class="meta">${esc(p.b)} · Size ${esc(p.s)} · ${esc(p.cond)}</div><button class="rm" type="button" data-rm="${p.id}">Remove</button></div><span class="price" style="font-size:20px">${usd(p.p)}</span></div>`).join('')
+  const items=bag.map(k=>{const [id,sz]=bparse(k);const p=P.find(x=>x.id===id);return p?{...p,bs:sz,k}:null}).filter(Boolean);
+  $('items').innerHTML=items.length?items.map(p=>`<div class="it"><div class="th">${art(p)}</div><div><div class="name">${esc(p.n)}</div><div class="meta">${esc(p.b)} · Size ${esc(p.bs)} · ${esc(p.cond)}</div><button class="rm" type="button" data-rm="${esc(p.k)}">Remove</button></div><span class="price" style="font-size:20px">${usd(p.p)}</span></div>`).join('')
   :`<p class="empty">Your bag is empty. Each piece is one of one, so grab it before someone else does.</p>`;
   const sub=items.reduce((s,p)=>s+p.p,0),ship=sub===0||sub>=150?0:8;
   $('sum').innerHTML=`<div><span>Subtotal</span><span>${usd(sub)}</span></div><div><span>Shipping</span><span>${sub===0?'–':ship?usd(ship):'Free'}</span></div>
@@ -444,17 +458,24 @@ function renderBag(){
   <div class="tot"><span>Total</span><span>${usd(sub+ship)}</span></div>
   <button class="btn solid" type="button" id="checkout" ${items.length?'':'disabled'}>Checkout</button><p class="msg" id="coMsg"></p>`;
 }
-function toggle(id){const on=!bag.includes(id);setBag(id,on);const b=document.querySelector(`.add[data-id="${id}"]`);if(b&&!b.disabled){b.dataset.in=on;setLabel(b,on?'Remove from bag':'Add to bag')}}
+function toggle(k){const on=!bag.includes(k),[id,sz]=bparse(k);setBag(k,on);const b=document.querySelector(`.add[data-id="${id}"]`);if(b&&!b.disabled&&b.dataset.s===sz){b.dataset.in=on;setLabel(b,on?'Remove from bag':'Add to bag')}}
 
 const drawer=$('drawer'),scrim=$('scrim');let lastFocus=null;
 function openBag(){lastFocus=document.activeElement;drawer.classList.add('on');scrim.classList.add('on');drawer.setAttribute('aria-hidden','false');$('closeBag').focus()}
 function closeBag(){drawer.classList.remove('on');scrim.classList.remove('on');drawer.setAttribute('aria-hidden','true');if(lastFocus)lastFocus.focus()}
 $('cats').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;cat=b.dataset.c;document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.c===cat));render()});
 $('size').addEventListener('change',render);$('sort').addEventListener('change',render);
-$('grid').addEventListener('click',e=>{const b=e.target.closest('.add');if(b&&!b.disabled)tapAdd(b,e)});
+$('grid').addEventListener('click',e=>{
+  const c=e.target.closest('.sz');
+  if(c&&!c.disabled){const id=+c.dataset.id,sz=c.dataset.s,p=P.find(x=>x.id===id),card=c.closest('.card'),b=card.querySelector('.add');
+    if(b&&b.dataset.busy)return;sel.set(id,sz);card.querySelectorAll('.sz').forEach(x=>x.setAttribute('aria-checked',x===c));
+    const lf=card.querySelector('[data-left]'),q=qtyOf(p,sz);lf.textContent=leftText(p,sz);lf.classList.toggle('low',q>0&&q<=2);
+    if(b){const inb=bag.includes(bkey(id,sz));b.dataset.s=sz;if(String(inb)!==b.dataset.in){b.dataset.in=inb;setLabel(b,inb?'Remove from bag':'Add to bag')}}
+    return}
+  const b=e.target.closest('.add');if(b&&!b.disabled)tapAdd(b,e)});
 $('openBag').addEventListener('click',openBag);$('closeBag').addEventListener('click',closeBag);scrim.addEventListener('click',closeBag);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawer.classList.contains('on'))closeBag()});
-drawer.addEventListener('click',e=>{const r=e.target.closest('[data-rm]');if(r){toggle(+r.dataset.rm);return}
+drawer.addEventListener('click',e=>{const r=e.target.closest('[data-rm]');if(r){toggle(r.dataset.rm);return}
   if(e.target.id==='checkout')$('coMsg').textContent='Checkout isn\'t connected in this demo, so no payment was taken.'});
 
 /* hero video: loops forever; a still frame for reduced motion */
@@ -477,9 +498,15 @@ if(!reduce){addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnim
 /* items come from the store's live list; the built-in list is only a fallback */
 const num=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:undefined};
 const str=(v,m=80)=>typeof v==='string'?v.slice(0,m):'';
+function normSizes(x){const raw=Array.isArray(x.sizes)?x.sizes:[{s:x.s,q:x.sold?0:1}],m=new Map();
+  for(const z of raw.slice(0,30)){if(!z||typeof z!=='object')continue;const s=str(z.s,20).trim()||'One size',q=Math.max(0,Math.min(9999,Math.floor(Number(z.q))||0));m.set(s,(m.get(s)||0)+q)}
+  if(!m.size)m.set('One size',0);return [...m].map(([s,q])=>({s,q}))}
 function norm(x){if(!x||typeof x!=='object')return null;const id=Number(x.id);const p=num(x.p);if(!Number.isFinite(id)||!p)return null;
-  return {id,n:str(x.n)||'Untitled',b:str(x.b),t:str(x.t,12),c:str(x.c,20),s:str(x.s,20),cond:str(x.cond,20),p,was:num(x.was),r:num(x.r),sale:str(x.sale,24),img:str(x.img,400),d:Number(x.d)||0,sold:!!x.sold}}
-function boot(list){P=list.map(norm).filter(Boolean);bag=bag.filter(id=>P.some(p=>p.id===id&&!p.sold));save();stats();sizes();render();renderBag()}
+  const sizes=normSizes(x),total=sizes.reduce((n,z)=>n+z.q,0);
+  return {id,n:str(x.n)||'Untitled',b:str(x.b),t:str(x.t,12),c:str(x.c,20),sizes,total,cond:str(x.cond,20),p,was:num(x.was),r:num(x.r),sale:str(x.sale,24),img:str(x.img,400),d:Number(x.d)||0,sold:total===0}}
+function boot(list){P=list.map(norm).filter(Boolean);
+  bag=[...new Set(bag.map(k=>{if(typeof k==='number'){const p=P.find(x=>x.id===k);const z=p&&p.sizes.find(y=>y.q>0);return z?bkey(k,z.s):''}return String(k)}))]
+    .filter(k=>{const [id,sz]=bparse(k);const p=P.find(x=>x.id===id);return p&&qtyOf(p,sz)>0});save();stats();sizes();render();renderBag()}
 $('grid').innerHTML='<p class="empty">Loading the rail…</p>';
 {const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),6000);
  fetch('/api/products',{signal:ctl.signal,cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r.status))

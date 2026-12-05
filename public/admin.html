@@ -74,6 +74,17 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#d9dde2}
 .formhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .formhead h2{font-size:26px}
 .actions{display:flex;flex-wrap:wrap;gap:10px}
+fieldset{border:0;margin:0;padding:0}
+legend{font-weight:700;font-size:15px;margin-bottom:6px}
+.szr{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:8px;align-items:center;margin-bottom:8px}
+.step{display:flex;align-items:center;gap:4px}
+.step button,.x{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 20px Epilogue,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.step input{width:64px;text-align:center;padding:0 4px}
+.step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.step input{-moz-appearance:textfield;appearance:textfield}
+.x{color:var(--soft)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.presets .lbl{font-size:13px;color:var(--soft);margin-right:2px}
 </style>
   <form id="itemForm" class="panel" novalidate aria-labelledby="formTitle">
     <div class="formhead"><h2 id="formTitle">Add an item</h2><span id="editing" class="err" style="color:var(--soft)"></span></div>
@@ -89,10 +100,15 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#d9dde2}
       <div class="f"><label for="b">Brand</label><input id="b" maxlength="60" placeholder="Sp5der"></div>
       <div class="f"><label for="t">Type</label><select id="t"><option value="hoodie">Hoodie</option><option value="tee">Tee</option><option value="jacket">Jacket</option><option value="pants">Pants</option><option value="sneaker">Sneakers</option><option value="cap">Hat / cap</option></select></div>
     </div>
-    <div class="two">
-      <div class="f"><label for="s">Size</label><input id="s" maxlength="20" placeholder="M"></div>
-      <div class="f"><label for="cond">Condition</label><select id="cond"><option>Deadstock</option><option selected>Like new</option><option>Gently worn</option><option>Worn</option></select></div>
-    </div>
+    <div class="f"><label for="cond">Condition</label><select id="cond"><option>Deadstock</option><option selected>Like new</option><option>Gently worn</option><option>Worn</option></select></div>
+    <fieldset>
+      <legend>Sizes and how many you have</legend>
+      <div id="sizeRows"></div>
+      <div class="presets"><span class="lbl">Quick add:</span>
+        <button type="button" class="btn sm" data-pre="S">S</button><button type="button" class="btn sm" data-pre="M">M</button><button type="button" class="btn sm" data-pre="L">L</button><button type="button" class="btn sm" data-pre="XL">XL</button><button type="button" class="btn sm" data-pre="One size">One size</button><button type="button" class="btn sm" id="addSize">Other size</button>
+      </div>
+      <p class="err" id="sizeErr"></p>
+    </fieldset>
     <div class="two">
       <div class="f"><label for="price">Price ($)</label><input id="price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="180"><p class="err" id="priceErr"></p></div>
       <div class="f"><label for="r">Retail, crossed out (optional)</label><input id="r" type="number" inputmode="decimal" min="0" step="0.01"></div>
@@ -122,6 +138,14 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#d9dde2}
 .pr s{font:400 14px Epilogue,sans-serif;color:var(--soft);margin-left:6px}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--chrome);color:#0b0b0d;margin-left:6px;vertical-align:2px}
 .ra{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.stock{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.stk{display:flex;align-items:center;gap:6px;padding:4px;border:1px solid var(--line);border-radius:14px;background:#121316}
+.stk span{font-weight:700;font-size:14px;padding:0 4px 0 8px;min-width:2.5em}
+.stk b{font:400 20px/1 Anton,sans-serif;min-width:1.6em;text-align:center}
+.stk.zero{opacity:.55}
+.stk button{width:44px;height:44px;border-radius:10px;border:0;background:var(--card);color:var(--ink);font:700 20px Epilogue,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stk button:disabled{opacity:.35;cursor:default}
+.lefttot{font-weight:700;color:#d3d6db}
 .empty{color:var(--soft);padding:16px 0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,120px);background:var(--chrome);color:#0b0b0d;font-weight:700;padding:12px 18px;border-radius:999px;box-shadow:0 3px 0 #5d636c;transition:transform .3s cubic-bezier(.3,1.4,.5,1);z-index:9;max-width:calc(100% - 32px);text-align:center}
 .toast.on{transform:translate(-50%,0)}
@@ -143,6 +167,9 @@ const usd=v=>'$'+(Math.abs(v-Math.round(v))>.004?v.toFixed(2):String(Math.round(
 const CAT={tee:'Tops',hoodie:'Tops',jacket:'Outerwear',pants:'Bottoms',sneaker:'Sneakers',cap:'Headwear'};
 const safeImg=u=>typeof u==='string'&&(/^https:\/\//.test(u)||/^\/media\//.test(u))?u:'';
 let key='',items=[],editId=null,photo=null,busy=false;
+/* stock: each item has sizes [{s,q}]; older items with one size count as 1 */
+const sizesOf=p=>Array.isArray(p.sizes)&&p.sizes.length?p.sizes.map(z=>({s:String(z.s||'One size'),q:Math.max(0,Math.floor(Number(z.q))||0)})):[{s:p.s||'One size',q:p.sold?0:1}];
+const totalOf=p=>sizesOf(p).reduce((n,z)=>n+z.q,0);
 try{key=sessionStorage.getItem('dv-admin')||''}catch(e){}
 
 function toast(msg,bad){const t=$('toast');t.textContent=msg;t.classList.toggle('bad',!!bad);t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2600)}
@@ -168,19 +195,20 @@ async function openApp(){$('login').hidden=true;$('app').hidden=false;
   try{items=(await api('list')).products||[];draw()}catch(err){toast(err.message,true)}}
 
 const thumb=p=>{const im=safeImg(p.img);return im?`<img src="${esc(im)}" alt="">`:`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="14" width="32" height="38" rx="6" fill="#4a4d53"/><path d="M16 22l-8 10 6 4 2-4M48 22l8 10-6 4-2-4" fill="#4a4d53"/></svg>`};
-function rowHtml(p){
-  return `<div class="row${p.sold?' sold':''}"><div class="th">${thumb(p)}</div>
+function rowHtml(p){const tot=totalOf(p);
+  return `<div class="row${tot?'':' sold'}"><div class="th">${thumb(p)}</div>
   <div><div class="nm">${esc(p.n)}${p.sale&&p.was?`<span class="tag">${esc(p.sale)}</span>`:''}</div>
-  <div class="mt">${esc([p.b,p.s&&('Size '+p.s),p.cond].filter(Boolean).join(' · '))}</div>
-  <div class="pr">${usd(p.p)}${p.was?`<s>${usd(p.was)}</s>`:p.r?`<s>${usd(p.r)}</s>`:''}</div></div>
+  <div class="mt">${esc([p.b,p.cond].filter(Boolean).join(' · '))}</div>
+  <div class="pr">${usd(p.p)}${p.was?`<s>${usd(p.was)}</s>`:p.r?`<s>${usd(p.r)}</s>`:''}</div>
+  <div class="lefttot">${tot===0?'Sold out':tot===1?'1 left':tot+' left'}</div></div>
+  <div class="stock">${sizesOf(p).map(z=>`<div class="stk${z.q?'':' zero'}"><span>${esc(z.s)}</span><button type="button" data-act="dec" data-id="${p.id}" data-s="${esc(z.s)}" aria-label="One less ${esc(z.s)}" ${z.q?'':'disabled'}>−</button><b>${z.q}</b><button type="button" data-act="inc" data-id="${p.id}" data-s="${esc(z.s)}" aria-label="One more ${esc(z.s)}">+</button></div>`).join('')}</div>
   <div class="ra"><button class="btn sm" type="button" data-act="edit" data-id="${p.id}">Edit</button>
-  <button class="btn sm" type="button" data-act="sold" data-id="${p.id}">${p.sold?'Back in stock':'Mark sold'}</button>
   <button class="btn sm danger" type="button" data-act="del" data-id="${p.id}">Delete</button></div></div>`;
 }
 function draw(){
   const sorted=[...items].sort((a,b)=>(a.d||0)-(b.d||0));
-  const inn=sorted.filter(p=>!p.sold),sold=sorted.filter(p=>p.sold);
-  $('countIn').textContent=`${inn.length} in stock`;$('countSold').textContent=`${sold.length} sold`;
+  const inn=sorted.filter(p=>totalOf(p)>0),sold=sorted.filter(p=>totalOf(p)===0);
+  $('countIn').textContent=`${inn.length} items · ${inn.reduce((n,p)=>n+totalOf(p),0)} pieces`;$('countSold').textContent=`${sold.length} sold`;
   $('listIn').innerHTML=inn.length?inn.map(rowHtml).join(''):'<p class="empty">Nothing on the rail. Add your first item above.</p>';
   $('listSold').innerHTML=sold.length?sold.map(rowHtml).join(''):'<p class="empty">Nothing sold yet.</p>';
 }
@@ -189,6 +217,16 @@ async function saveAll(next,msg){
   const d=await api('save',{products:next});items=d.products;draw();toast(msg);
 }
 
+/* stock steppers: change the count right away, save shortly after the last tap */
+let stockTimer=0,stockSaving=false,stockAgain=false;
+async function flushStock(){if(stockSaving){stockAgain=true;return}stockSaving=true;
+  try{const d=await api('save',{products:items});items=d.products;draw();toast('Stock saved')}catch(err){toast(err.message,true)}
+  finally{stockSaving=false;if(stockAgain){stockAgain=false;flushStock()}}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=inc],[data-act=dec]');if(!b)return;e.stopPropagation();
+  const id=+b.dataset.id,sz=b.dataset.s,d=b.dataset.act==='inc'?1:-1;
+  items=items.map(p=>p.id!==id?p:{...p,sizes:sizesOf(p).map(z=>z.s===sz?{s:z.s,q:Math.max(0,z.q+d)}:z)});
+  draw();const nb=document.querySelector(`[data-act="${b.dataset.act}"][data-id="${id}"][data-s="${CSS.escape(sz)}"]`);if(nb&&!nb.disabled)nb.focus();
+  clearTimeout(stockTimer);stockTimer=setTimeout(flushStock,700)},true);
 /* row actions */
 const armed=new Map();
 document.addEventListener('click',async e=>{
@@ -198,7 +236,6 @@ document.addEventListener('click',async e=>{
   if(act==='del'&&!armed.has(id)){armed.set(id,setTimeout(()=>{armed.delete(id);b.textContent='Delete'},3000));b.textContent='Tap again to delete';return}
   busy=true;b.disabled=true;
   try{
-    if(act==='sold')await saveAll(items.map(x=>x.id===id?{...x,sold:!x.sold}:x),p.sold?`${p.n} is back on the rail`:`${p.n} marked sold, it's off the store`);
     if(act==='del'){clearTimeout(armed.get(id));armed.delete(id);await saveAll(items.filter(x=>x.id!==id),`${p.n} deleted`);
       if(p.img&&/^https:/.test(p.img))api('delete-image',{url:p.img}).catch(()=>{});if(editId===id)resetForm()}
   }catch(err){toast(err.message,true)}finally{busy=false;b.disabled=false}
@@ -206,15 +243,32 @@ document.addEventListener('click',async e=>{
 
 /* form */
 $('onSale').addEventListener('change',()=>{$('saleBox').hidden=!$('onSale').checked});
-function resetForm(){editId=null;photo=null;$('itemForm').reset();$('saleBox').hidden=true;$('saleTag').value='Sale';
+function resetForm(){editId=null;photo=null;$('itemForm').reset();$('saleBox').hidden=true;$('saleTag').value='Sale';$('sizeRows').innerHTML='';sizeRow('',1);$('sizeErr').textContent='';
   $('pv').textContent='No photo yet';$('formTitle').textContent='Add an item';$('saveBtn').textContent='Add to store';$('cancelEdit').hidden=true;$('editing').textContent='';
   ['nErr','priceErr','saleErr'].forEach(i=>$(i).textContent='')}
 $('cancelEdit').addEventListener('click',resetForm);
 function fill(p){resetForm();editId=p.id;
-  $('n').value=p.n||'';$('b').value=p.b||'';$('t').value=p.t||'tee';$('s').value=p.s||'';$('cond').value=p.cond||'Like new';
+  $('n').value=p.n||'';$('b').value=p.b||'';$('t').value=p.t||'tee';$('cond').value=p.cond||'Like new';$('sizeRows').innerHTML='';sizesOf(p).forEach(z=>sizeRow(z.s,z.q));
   if(p.was){$('price').value=p.was;$('onSale').checked=true;$('saleBox').hidden=false;$('salePrice').value=p.p;$('saleTag').value=p.sale||'Sale'}else{$('price').value=p.p}
   $('r').value=p.r||'';const im=safeImg(p.img);$('pv').innerHTML=im?`<img src="${esc(im)}" alt="Current photo">`:'No photo yet';
   $('formTitle').textContent='Edit item';$('saveBtn').textContent='Save changes';$('cancelEdit').hidden=false;$('editing').textContent=p.sold?'Sold':'';}
+
+/* sizes editor in the form */
+function sizeRow(sz,q){const d=document.createElement('div');d.className='szr';
+  d.innerHTML=`<input class="szn" maxlength="20" placeholder="Size, e.g. M or US 10" aria-label="Size"><div class="step"><button type="button" data-q="-1" aria-label="One less">−</button><input class="szq" type="number" inputmode="numeric" min="0" step="1" aria-label="How many"><button type="button" data-q="1" aria-label="One more">+</button></div><button type="button" class="x" aria-label="Remove this size">×</button>`;
+  d.querySelector('.szn').value=sz||'';d.querySelector('.szq').value=q==null?1:q;$('sizeRows').appendChild(d);return d}
+$('sizeRows').addEventListener('click',e=>{const row=e.target.closest('.szr');if(!row)return;
+  if(e.target.closest('.x')){row.remove();if(!$('sizeRows').children.length)sizeRow('',1);return}
+  const st=e.target.closest('[data-q]');if(st){const i=row.querySelector('.szq');i.value=Math.max(0,(parseInt(i.value,10)||0)+Number(st.dataset.q))}});
+document.querySelector('.presets').addEventListener('click',e=>{const b=e.target.closest('[data-pre]');if(!b&&e.target.id!=='addSize')return;
+  if(e.target.id==='addSize'){sizeRow('',1).querySelector('.szn').focus();return}
+  const v=b.dataset.pre,rows=[...$('sizeRows').children];
+  const hit=rows.find(r=>r.querySelector('.szn').value.trim().toLowerCase()===v.toLowerCase());
+  if(hit){const i=hit.querySelector('.szq');i.value=(parseInt(i.value,10)||0)+1;return}
+  const blank=rows.find(r=>!r.querySelector('.szn').value.trim());if(blank){blank.querySelector('.szn').value=v}else sizeRow(v,1)});
+function readSizes(){const m=new Map();
+  for(const r of $('sizeRows').children){const s=r.querySelector('.szn').value.trim().slice(0,20),q=Math.max(0,parseInt(r.querySelector('.szq').value,10)||0);if(!s)continue;m.set(s,(m.get(s)||0)+q)}
+  return [...m].map(([s,q])=>({s,q}))}
 
 /* photo: shrink on the phone, optionally cut out a white background */
 async function prepare(file,cut){
@@ -251,11 +305,13 @@ $('cutout').addEventListener('change',()=>{if($('file').files[0])pick()});
 
 $('itemForm').addEventListener('submit',async e=>{
   e.preventDefault();if(busy)return;
-  ['nErr','priceErr','saleErr'].forEach(i=>$(i).textContent='');
+  ['nErr','priceErr','saleErr','sizeErr'].forEach(i=>$(i).textContent='');
+  const sizes=readSizes();
   const n=$('n').value.trim(),price=Math.round(parseFloat($('price').value)*100)/100,onSale=$('onSale').checked,sp=Math.round(parseFloat($('salePrice').value)*100)/100;
   let bad=null;
   if(!n){$('nErr').textContent='Give the item a name.';bad=bad||$('n')}
   if(!(price>0)){$('priceErr').textContent='Enter a price above $0.';bad=bad||$('price')}
+  if(!sizes.length){$('sizeErr').textContent='Add at least one size, like M or One size.';bad=bad||$('sizeRows').querySelector('.szn')}
   if(onSale&&!(sp>0&&sp<price)){$('saleErr').textContent='Sale price must be above $0 and below the regular price.';bad=bad||$('salePrice')}
   if(bad){bad.focus();return}
   busy=true;$('saveBtn').disabled=true;$('saveBtn').textContent='Saving…';
@@ -263,12 +319,11 @@ $('itemForm').addEventListener('submit',async e=>{
     const old=editId!=null?items.find(x=>x.id===editId):null;let img=old?old.img:'';
     if(photo){img=(await api('upload',{type:photo.type,data:photo.data})).url}
     const t=$('t').value,r=parseFloat($('r').value);
-    const item={id:old?old.id:Math.max(0,...items.map(x=>x.id))+1,n,b:$('b').value.trim(),t,c:CAT[t]||'Tops',s:$('s').value.trim(),cond:$('cond').value,
+    const item={id:old?old.id:Math.max(0,...items.map(x=>x.id))+1,n,b:$('b').value.trim(),t,c:CAT[t]||'Tops',sizes,cond:$('cond').value,
       p:onSale?sp:price,d:old?old.d:Math.min(0,...items.map(x=>x.d||0))-1};
     if(onSale){item.was=price;item.sale=$('saleTag').value.trim()||'Sale'}
     if(r>0)item.r=Math.round(r*100)/100;
     if(img)item.img=img;
-    if(old&&old.sold)item.sold=true;
     const next=old?items.map(x=>x.id===old.id?item:x):[item,...items];
     await saveAll(next,old?`${n} updated`:`${n} is live on the store`);
     if(old&&photo&&old.img&&old.img!==img&&/^https:/.test(old.img))api('delete-image',{url:old.img}).catch(()=>{});
@@ -277,6 +332,7 @@ $('itemForm').addEventListener('submit',async e=>{
   finally{busy=false;$('saveBtn').disabled=false;$('saveBtn').textContent=editId!=null?'Save changes':'Add to store'}
 });
 
+sizeRow('',1);
 if(key)api('check').then(openApp).catch(()=>logout());
 }
 </script>
