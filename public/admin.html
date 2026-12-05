@@ -141,7 +141,8 @@ legend{font-weight:700;font-size:15px;margin-bottom:6px}
 .stock{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
 .stk{display:flex;align-items:center;gap:6px;padding:4px;border:1px solid var(--line);border-radius:14px;background:#121316}
 .stk span{font-weight:700;font-size:14px;padding:0 4px 0 8px;min-width:2.5em}
-.stk b{font:400 20px/1 Anton,sans-serif;min-width:1.6em;text-align:center}
+.stk .qin{width:58px;min-height:44px;padding:0 4px;text-align:center;font:400 20px/1 Anton,sans-serif;background:var(--bg);-moz-appearance:textfield;appearance:textfield}
+.stk .qin::-webkit-inner-spin-button,.stk .qin::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .stk.zero{opacity:.55}
 .stk button{width:44px;height:44px;border-radius:10px;border:0;background:var(--card);color:var(--ink);font:700 20px Epilogue,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .stk button:disabled{opacity:.35;cursor:default}
@@ -201,7 +202,7 @@ function rowHtml(p){const tot=totalOf(p);
   <div class="mt">${esc([p.b,p.cond].filter(Boolean).join(' · '))}</div>
   <div class="pr">${usd(p.p)}${p.was?`<s>${usd(p.was)}</s>`:p.r?`<s>${usd(p.r)}</s>`:''}</div>
   <div class="lefttot">${tot===0?'Sold out':tot===1?'1 left':tot+' left'}</div></div>
-  <div class="stock">${sizesOf(p).map(z=>`<div class="stk${z.q?'':' zero'}"><span>${esc(z.s)}</span><button type="button" data-act="dec" data-id="${p.id}" data-s="${esc(z.s)}" aria-label="One less ${esc(z.s)}" ${z.q?'':'disabled'}>−</button><b>${z.q}</b><button type="button" data-act="inc" data-id="${p.id}" data-s="${esc(z.s)}" aria-label="One more ${esc(z.s)}">+</button></div>`).join('')}</div>
+  <div class="stock">${sizesOf(p).map(z=>`<div class="stk${z.q?'':' zero'}"><span>${esc(z.s)}</span><button type="button" data-act="dec" data-id="${p.id}" data-s="${esc(z.s)}" aria-label="One less ${esc(z.s)}" ${z.q?'':'disabled'}>−</button><input class="qin" type="number" inputmode="numeric" min="0" max="9999" step="1" value="${z.q}" data-id="${p.id}" data-s="${esc(z.s)}" aria-label="How many ${esc(z.s)} left"><button type="button" data-act="inc" data-id="${p.id}" data-s="${esc(z.s)}" aria-label="One more ${esc(z.s)}">+</button></div>`).join('')}</div>
   <div class="ra"><button class="btn sm" type="button" data-act="edit" data-id="${p.id}">Edit</button>
   <button class="btn sm danger" type="button" data-act="del" data-id="${p.id}">Delete</button></div></div>`;
 }
@@ -220,13 +221,19 @@ async function saveAll(next,msg){
 /* stock steppers: change the count right away, save shortly after the last tap */
 let stockTimer=0,stockSaving=false,stockAgain=false;
 async function flushStock(){if(stockSaving){stockAgain=true;return}stockSaving=true;
-  try{const d=await api('save',{products:items});items=d.products;draw();toast('Stock saved')}catch(err){toast(err.message,true)}
+  try{const d=await api('save',{products:items});items=d.products;if(!(document.activeElement&&document.activeElement.classList.contains('qin')))draw();toast('Stock saved')}catch(err){toast(err.message,true)}
   finally{stockSaving=false;if(stockAgain){stockAgain=false;flushStock()}}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act=inc],[data-act=dec]');if(!b)return;e.stopPropagation();
   const id=+b.dataset.id,sz=b.dataset.s,d=b.dataset.act==='inc'?1:-1;
   items=items.map(p=>p.id!==id?p:{...p,sizes:sizesOf(p).map(z=>z.s===sz?{s:z.s,q:Math.max(0,z.q+d)}:z)});
   draw();const nb=document.querySelector(`[data-act="${b.dataset.act}"][data-id="${id}"][data-s="${CSS.escape(sz)}"]`);if(nb&&!nb.disabled)nb.focus();
   clearTimeout(stockTimer);stockTimer=setTimeout(flushStock,700)},true);
+/* typed counts: save when the box loses focus or Enter is pressed */
+function setQty(id,sz,q){items=items.map(p=>p.id!==id?p:{...p,sizes:sizesOf(p).map(z=>z.s===sz?{s:z.s,q}:z)});draw();clearTimeout(stockTimer);stockTimer=setTimeout(flushStock,300)}
+document.addEventListener('change',e=>{const i=e.target.closest('.qin');if(!i)return;
+  const q=Math.max(0,Math.min(9999,parseInt(i.value,10)||0)),id=+i.dataset.id,sz=i.dataset.s,p=items.find(x=>x.id===id);
+  if(!p)return;const cur=(sizesOf(p).find(z=>z.s===sz)||{}).q;if(q===cur){i.value=q;return}setQty(id,sz,q)});
+document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.closest('.qin');if(i&&e.key==='Enter'){e.preventDefault();i.blur()}});
 /* row actions */
 const armed=new Map();
 document.addEventListener('click',async e=>{
