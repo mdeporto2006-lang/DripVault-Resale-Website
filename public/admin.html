@@ -166,6 +166,12 @@ legend{font-weight:700;font-size:15px;margin-bottom:6px}
 .stk button{width:44px;height:44px;border-radius:10px;border:0;background:var(--card);color:var(--ink);font:700 20px Epilogue,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .stk button:disabled{opacity:.35;cursor:default}
 .lefttot{font-weight:700;color:#d3d6db}
+.drag{margin-left:auto;width:52px;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--soft);display:grid;place-items:center;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.drag svg{width:22px;height:22px;pointer-events:none}
+.drag:active{cursor:grabbing}
+.row.lift{position:fixed;z-index:50;margin:0;pointer-events:none;box-shadow:0 18px 40px #000c;border-color:#9aa0a9;transform:scale(1.02);transition:transform .15s}
+.row-ph{border:2px dashed #5d636c;border-radius:16px;margin-bottom:10px;background:#ffffff08}
+body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .empty{color:var(--soft);padding:16px 0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,120px);background:var(--chrome);color:#0b0b0d;font-weight:700;padding:12px 18px;border-radius:999px;box-shadow:0 3px 0 #5d636c;transition:transform .3s cubic-bezier(.3,1.4,.5,1);z-index:9;max-width:calc(100% - 32px);text-align:center}
 .toast.on{transform:translate(-50%,0)}
@@ -217,14 +223,15 @@ async function openApp(){$('login').hidden=true;$('app').hidden=false;
 
 const thumb=p=>{const im=safeImg(p.img);return im?`<img src="${esc(im)}" alt="">`:`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="14" width="32" height="38" rx="6" fill="#4a4d53"/><path d="M16 22l-8 10 6 4 2-4M48 22l8 10-6 4-2-4" fill="#4a4d53"/></svg>`};
 function rowHtml(p){const tot=totalOf(p);
-  return `<div class="row${tot?'':' sold'}"><div class="th">${thumb(p)}</div>
+  return `<div class="row${tot?'':' sold'}" data-row="${p.id}"><div class="th">${thumb(p)}</div>
   <div><div class="nm">${esc(p.n)}${p.sale&&p.was?`<span class="tag">${esc(p.sale)}</span>`:''}</div>
   <div class="mt">${esc([p.b,p.cond].filter(Boolean).join(' · '))}</div>
   <div class="pr">${usd(p.p)}${p.was?`<s>${usd(p.was)}</s>`:p.r?`<s>${usd(p.r)}</s>`:''}</div>
   <div class="lefttot">${tot===0?'Sold out':tot===1?'1 left':tot+' left'}</div></div>
   <div class="stock">${sizesOf(p).map(z=>`<div class="stk${z.q?'':' zero'}"><span>${esc(z.s)}</span><button type="button" data-act="dec" data-id="${p.id}" data-s="${esc(z.s)}" aria-label="One less ${esc(z.s)}" ${z.q?'':'disabled'}>−</button><input class="qin" type="number" inputmode="numeric" min="0" max="9999" step="1" value="${z.q}" data-id="${p.id}" data-s="${esc(z.s)}" aria-label="How many ${esc(z.s)} left"><button type="button" data-act="inc" data-id="${p.id}" data-s="${esc(z.s)}" aria-label="One more ${esc(z.s)}">+</button></div>`).join('')}</div>
   <div class="ra"><button class="btn sm" type="button" data-act="edit" data-id="${p.id}">Edit</button>
-  <button class="btn sm danger" type="button" data-act="del" data-id="${p.id}">Delete</button></div></div>`;
+  <button class="btn sm danger" type="button" data-act="del" data-id="${p.id}">Delete</button>
+  <button type="button" class="drag" data-drag="${p.id}" aria-label="Move ${esc(p.n)}: drag, or use the up and down arrow keys"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></g></svg></button></div></div>`;
 }
 function draw(){
   const sorted=[...items].sort((a,b)=>(a.d||0)-(b.d||0));
@@ -241,7 +248,7 @@ async function saveAll(next,msg){
 /* stock steppers: change the count right away, save shortly after the last tap */
 let stockTimer=0,stockSaving=false,stockAgain=false;
 async function flushStock(){if(stockSaving){stockAgain=true;return}stockSaving=true;
-  try{const d=await api('save',{products:items});items=d.products;if(!(document.activeElement&&document.activeElement.classList.contains('qin')))draw();toast('Stock saved')}catch(err){toast(err.message,true)}
+  try{const d=await api('save',{products:items});items=d.products;if(!(document.activeElement&&document.activeElement.classList.contains('qin')))draw();toast('Saved')}catch(err){toast(err.message,true)}
   finally{stockSaving=false;if(stockAgain){stockAgain=false;flushStock()}}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act=inc],[data-act=dec]');if(!b)return;e.stopPropagation();
   const id=+b.dataset.id,sz=b.dataset.s,d=b.dataset.act==='inc'?1:-1;
@@ -254,10 +261,41 @@ document.addEventListener('change',e=>{const i=e.target.closest('.qin');if(!i)re
   const q=Math.max(0,Math.min(9999,parseInt(i.value,10)||0)),id=+i.dataset.id,sz=i.dataset.s,p=items.find(x=>x.id===id);
   if(!p)return;const cur=(sizesOf(p).find(z=>z.s===sz)||{}).q;if(q===cur){i.value=q;return}setQty(id,sz,q)});
 document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.closest('.qin');if(i&&e.key==='Enter'){e.preventDefault();i.blur()}});
+/* reorder: drag the handle (works with touch), or use arrow keys on it. Order = d, saved like stock. */
+function saveOrder(){
+  const ids=[...document.querySelectorAll('#listIn [data-row]'),...document.querySelectorAll('#listSold [data-row]')].map(el=>+el.dataset.row);
+  const pos=new Map(ids.map((id,i)=>[id,i]));
+  items=items.map(p=>({...p,d:pos.has(p.id)?pos.get(p.id):ids.length+(p.d||0)}));
+  draw();clearTimeout(stockTimer);stockTimer=setTimeout(flushStock,400);
+}
+let drag=null;
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('.drag');if(!h||drag||busy)return;
+  const row=h.closest('.row'),list=row.parentElement,rect=row.getBoundingClientRect();e.preventDefault();
+  const ph=document.createElement('div');ph.className='row-ph';ph.style.height=rect.height+'px';row.before(ph);
+  row.classList.add('lift');Object.assign(row.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px'});
+  document.body.classList.add('dragging');try{h.setPointerCapture(e.pointerId)}catch(err){}
+  drag={h,row,list,ph,off:e.clientY-rect.top,y:e.clientY,start:e.clientY,raf:0};
+  const tick=()=>{if(!drag)return;const edge=70;let v=0;
+    if(drag.y<edge)v=-Math.ceil((edge-drag.y)/6);else if(drag.y>innerHeight-edge)v=Math.ceil((drag.y-(innerHeight-edge))/6);
+    if(v){scrollBy(0,v);place()}drag.raf=requestAnimationFrame(tick)};
+  drag.raf=requestAnimationFrame(tick)});
+function place(){const {row,list,ph,y}=drag;row.style.top=(y-drag.off)+'px';
+  const sibs=[...list.querySelectorAll('.row')].filter(x=>x!==row);
+  const before=sibs.find(x=>{const r=x.getBoundingClientRect();return y<r.top+r.height/2});
+  if(before){if(ph.nextElementSibling!==before)before.before(ph)}else if(list.lastElementChild!==ph)list.appendChild(ph)}
+document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();drag.y=e.clientY;place()},{passive:false});
+function endDrag(){if(!drag)return;const {row,ph,raf,start,y}=drag;cancelAnimationFrame(raf);
+  ph.replaceWith(row);row.classList.remove('lift');row.style.left=row.style.top=row.style.width='';document.body.classList.remove('dragging');
+  const moved=Math.abs(y-start)>4;drag=null;if(moved){saveOrder();toast('Order updated')}}
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+document.addEventListener('keydown',e=>{const h=e.target.closest&&e.target.closest('.drag');if(!h||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+  const row=h.closest('.row'),sib=e.key==='ArrowUp'?row.previousElementSibling:row.nextElementSibling;if(!sib||!sib.classList.contains('row'))return;
+  if(e.key==='ArrowUp')sib.before(row);else sib.after(row);const id=row.dataset.row;saveOrder();
+  const nh=document.querySelector(`[data-drag="${id}"]`);if(nh)nh.focus()});
 /* row actions */
 const armed=new Map();
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-act]');if(!b||busy)return;const id=+b.dataset.id,p=items.find(x=>x.id===id);if(!p)return;
+  const b=e.target.closest('[data-act]');if(!b||busy||drag)return;const id=+b.dataset.id,p=items.find(x=>x.id===id);if(!p)return;
   const act=b.dataset.act;
   if(act==='edit'){fill(p);$('itemForm').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(act==='del'&&!armed.has(id)){armed.set(id,setTimeout(()=>{armed.delete(id);b.textContent='Delete'},3000));b.textContent='Tap again to delete';return}
