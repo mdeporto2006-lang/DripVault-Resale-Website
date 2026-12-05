@@ -136,6 +136,8 @@ select,input{font:16px Epilogue,sans-serif;color:var(--ink);background:var(--car
 .brand{font-size:13px;color:var(--soft);font-weight:600}
 .name{font-weight:700;line-height:1.25}
 .meta{font-size:14px;color:var(--soft)}
+.clr{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--soft)}
+.clr i{width:12px;height:12px;border-radius:50%;border:1px solid #ffffff55;flex:none}
 .szs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
 .sz{min-width:44px;min-height:44px;padding:0 10px;border-radius:12px;border:2px solid var(--line);background:var(--card2);color:var(--ink);font:700 14px Epilogue,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s,border-color .2s}
 .sz[aria-checked=true]{background:var(--chromeBtn);color:#0b0b0d;border-color:#e6e9ed}
@@ -281,6 +283,8 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const usd=v=>'$'+(Math.abs(v-Math.round(v))>.004?v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):Math.round(v).toLocaleString('en-US'));
 const gray=p=>GRAYS[p.id%GRAYS.length];
+const COLOR_HEX={'Black':'#111214','White':'#f4f4f2','Gray':'#8a8f96','Charcoal':'#3b3e44','Navy':'#1f2a44','Blue':'#2f6fd6','Red':'#c8202f','Green':'#2f8f4e','Olive':'#6b6f3a','Brown':'#6b4a2f','Tan':'#c8ad86','Cream':'#efe6d2','Pink':'#f2a7c3','Purple':'#7b4fc4','Yellow':'#f2cf3a','Orange':'#f08a2b','Multicolor':'multi'};
+const swatch=c=>{const h=COLOR_HEX[c];if(!h)return '';return `<span class="clr"><i style="background:${h==='multi'?'conic-gradient(#c8202f,#f2cf3a,#2f8f4e,#2f6fd6,#7b4fc4,#c8202f)':h}" aria-hidden="true"></i>${esc(c)}</span>`};
 const TYPES=['tee','hoodie','jacket','pants','sneaker','cap'];
 const safeImg=u=>typeof u==='string'&&(/^https:\/\//.test(u)||/^\/?media\//.test(u))?u:'';
 const art=p=>{const im=safeImg(p.img);return im?`<img src="${esc(im)}" alt="${esc(p.n)}" loading="lazy">`:`<svg viewBox="0 0 200 200" style="color:${gray(p)}" aria-hidden="true"><use href="#g-${TYPES.includes(p.t)?p.t:'tee'}"/></svg>`};
@@ -444,7 +448,7 @@ function render(){
     $('resultCount').textContent=`${list.length} in stock`;
   $('grid').innerHTML=list.length?list.map(p=>{const ps=pickSize(p);sel.set(p.id,ps);const inBag=bag.includes(bkey(p.id,ps)),lq=qtyOf(p,ps);return `<article class="card${p.sold?' sold':''}">
     <div class="art">${art(p)}${p.sale?`<span class="sale">${esc(p.sale)}</span>`:''}<span class="badge">${esc(p.cond)}</span>${p.sold?'<span class="stamp">SOLD</span>':''}</div>
-    <div class="info"><span class="brand">${esc(p.b)}</span><span class="name">${esc(p.n)}</span><div class="szs" role="radiogroup" aria-label="Size for ${esc(p.n)}">${p.sizes.map(z=>`<button type="button" class="sz" role="radio" aria-checked="${z.s===ps}" data-id="${p.id}" data-s="${esc(z.s)}" ${z.q>0?'':'disabled aria-label="'+esc(z.s)+', sold out"'}>${esc(z.s)}</button>`).join('')}</div>
+    <div class="info"><span class="brand">${esc(p.b)}</span><span class="name">${esc(p.n)}</span>${swatch(p.color)}<div class="szs" role="radiogroup" aria-label="Size for ${esc(p.n)}">${p.sizes.map(z=>`<button type="button" class="sz" role="radio" aria-checked="${z.s===ps}" data-id="${p.id}" data-s="${esc(z.s)}" ${z.q>0?'':'disabled aria-label="'+esc(z.s)+', sold out"'}>${esc(z.s)}</button>`).join('')}</div>
     <span class="left${lq>0&&lq<=2?' low':''}" data-left="${p.id}">${esc(leftText(p,ps))}</span>
     <div class="row"><span class="price">${usd(p.p)}</span>${p.was?`<span class="was" aria-label="was ${usd(p.was)}">${usd(p.was)}</span>`:p.r?`<span class="was">${usd(p.r)} new</span>`:''}</div>
     <button class="add" type="button" data-id="${p.id}" data-s="${esc(ps)}" data-in="${inBag}" ${p.sold?'disabled':''}>${p.sold?'Sold out':`<canvas class="bc" aria-hidden="true"></canvas><span class="bl">${inBag?'Remove from bag':'Add to bag'}</span>`}</button></div></article>`}).join('')
@@ -456,7 +460,7 @@ function render(){
 function renderBag(){
   $('bagCount').textContent=bag.length;
   const items=bag.map(k=>{const [id,sz]=bparse(k);const p=P.find(x=>x.id===id);return p?{...p,bs:sz,k}:null}).filter(Boolean);
-  $('items').innerHTML=items.length?items.map(p=>`<div class="it"><div class="th">${art(p)}</div><div><div class="name">${esc(p.n)}</div><div class="meta">${esc(p.b)} · Size ${esc(p.bs)} · ${esc(p.cond)}</div><button class="rm" type="button" data-rm="${esc(p.k)}">Remove</button></div><span class="price" style="font-size:20px">${usd(p.p)}</span></div>`).join('')
+  $('items').innerHTML=items.length?items.map(p=>`<div class="it"><div class="th">${art(p)}</div><div><div class="name">${esc(p.n)}</div><div class="meta">${esc(p.b)} · Size ${esc(p.bs)}${p.color?' · '+esc(p.color):''} · ${esc(p.cond)}</div><button class="rm" type="button" data-rm="${esc(p.k)}">Remove</button></div><span class="price" style="font-size:20px">${usd(p.p)}</span></div>`).join('')
   :`<p class="empty">Your bag is empty. Each piece is one of one, so grab it before someone else does.</p>`;
   const sub=items.reduce((s,p)=>s+p.p,0),ship=sub===0||sub>=150?0:8;
   $('sum').innerHTML=`<div><span>Subtotal</span><span>${usd(sub)}</span></div><div><span>Shipping</span><span>${sub===0?'–':ship?usd(ship):'Free'}</span></div>
@@ -509,7 +513,7 @@ function normSizes(x){const raw=Array.isArray(x.sizes)?x.sizes:[{s:x.s,q:x.sold?
   if(!m.size)m.set('One size',0);return [...m].map(([s,q])=>({s,q}))}
 function norm(x){if(!x||typeof x!=='object')return null;const id=Number(x.id);const p=num(x.p);if(!Number.isFinite(id)||!p)return null;
   const sizes=normSizes(x),total=sizes.reduce((n,z)=>n+z.q,0);
-  return {id,n:str(x.n)||'Untitled',b:str(x.b),t:str(x.t,12),c:str(x.c,20),sizes,total,cond:str(x.cond,20),p,was:num(x.was),r:num(x.r),sale:str(x.sale,24),img:str(x.img,400),d:Number(x.d)||0,sold:total===0}}
+  return {id,n:str(x.n)||'Untitled',b:str(x.b),t:str(x.t,12),c:str(x.c,20),sizes,total,cond:str(x.cond,20),p,was:num(x.was),r:num(x.r),sale:str(x.sale,24),color:COLOR_HEX[x.color]?x.color:'',img:str(x.img,400),d:Number(x.d)||0,sold:total===0}}
 function applyText(c){if(!c||typeof c!=='object')return;
   document.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k,v=typeof c[k]==='string'?c[k].trim():'';
     if(k==='announce'){el.textContent=v;el.hidden=!v;return}

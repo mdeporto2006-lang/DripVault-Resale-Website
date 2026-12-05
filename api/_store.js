@@ -62,6 +62,7 @@ export async function writeContent(content) {
 const TYPES = ['tee', 'hoodie', 'jacket', 'pants', 'sneaker', 'cap'];
 const CATS = ['Tops', 'Outerwear', 'Bottoms', 'Sneakers', 'Headwear'];
 const CONDS = ['Deadstock', 'Like new', 'Gently worn', 'Worn'];
+const COLORS = ["Black", "White", "Gray", "Charcoal", "Navy", "Blue", "Red", "Green", "Olive", "Brown", "Tan", "Cream", "Pink", "Purple", "Yellow", "Orange", "Multicolor"];
 const str = (v, m) => (typeof v === 'string' ? v.trim().slice(0, m) : '');
 const money = (v) => {
   const n = Math.round(Number(v) * 100) / 100;
@@ -85,6 +86,7 @@ export function cleanItem(x, i) {
     p,
     d: Number.isFinite(Number(x.d)) ? Number(x.d) : i,
   };
+  if (COLORS.includes(x.color)) out.color = x.color;
   const was = money(x.was);
   if (was && was > p) out.was = was;
   const r = money(x.r);
