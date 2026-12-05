@@ -25,6 +25,40 @@ export async function writeProducts(items) {
   });
 }
 
+// Editable page text, stored as content.json. Keys and their length limits.
+const CONTENT_KEY = 'content.json';
+export const CONTENT_FIELDS = {
+  announce: 140, heroTitle: 90, heroText: 320, heroBtn1: 32, heroBtn2: 32,
+  shopTitle: 60, shopNote: 220, dropTitle: 70, dropText: 220, dropBtn: 32,
+  footTag: 160, footNote: 200, visit: 160, contact: 160,
+};
+
+export async function readContent() {
+  const { blobs } = await list({ prefix: CONTENT_KEY, limit: 5 });
+  const b = blobs.find((x) => x.pathname === CONTENT_KEY);
+  if (!b) return {};
+  const r = await fetch(`${b.url}?v=${new Date(b.uploadedAt).getTime()}`, { cache: 'no-store' });
+  if (!r.ok) return {};
+  const data = await r.json().catch(() => ({}));
+  return data && typeof data === 'object' ? cleanContent(data) : {};
+}
+
+export function cleanContent(x) {
+  const out = {};
+  for (const [k, max] of Object.entries(CONTENT_FIELDS)) {
+    if (typeof x[k] !== 'string') continue;
+    const v = x[k].replace(/\r/g, '').split('\n').map((l) => l.trim()).join('\n').trim().slice(0, max);
+    if (v) out[k] = v;
+  }
+  return out;
+}
+
+export async function writeContent(content) {
+  await put(CONTENT_KEY, JSON.stringify(content), {
+    access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60,
+  });
+}
+
 const TYPES = ['tee', 'hoodie', 'jacket', 'pants', 'sneaker', 'cap'];
 const CATS = ['Tops', 'Outerwear', 'Bottoms', 'Sneakers', 'Headwear'];
 const CONDS = ['Deadstock', 'Like new', 'Gently worn', 'Worn'];

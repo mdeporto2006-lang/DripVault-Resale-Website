@@ -27,6 +27,7 @@ h1,h2{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margi
 :focus-visible{outline:3px solid #e9ecf0;outline-offset:3px}
 label{font-weight:700;font-size:15px}
 input,select{width:100%;font:16px Epilogue,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;min-height:48px;padding:0 12px}
+textarea{width:100%;font:16px/1.45 Epilogue,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;resize:vertical;min-height:84px}
 input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#d9dde2}
 .f{display:grid;gap:6px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -63,6 +64,24 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#d9dde2}
     <a class="btn sm" href="/" target="_blank" rel="noopener">View store</a>
     <button class="btn sm" type="button" id="logout">Log out</button>
   </div>
+  <style>
+  .tabs{display:flex;gap:8px;margin-bottom:16px}
+  .tabs button{flex:1}
+  .tabs button[aria-pressed=true]{background:var(--chrome);color:#0b0b0d;border-color:#e6e9ed}
+  .tgroup{display:grid;gap:12px}
+  .tgroup h3{font:700 13px Epilogue,sans-serif;color:var(--soft);margin:8px 0 0}
+  .hint{font-size:13px;color:var(--soft);margin:0}
+  </style>
+  <div class="tabs" role="group" aria-label="Admin sections"><button class="btn" type="button" data-tab="items" aria-pressed="true">Items</button><button class="btn" type="button" data-tab="text" aria-pressed="false">Page text</button></div>
+  <section id="tabText" hidden aria-label="Page text">
+    <form id="textForm" class="panel" novalidate>
+      <h2 style="font-size:26px">Page text</h2>
+      <p class="hint">Change any wording on the store. Empty a box to go back to the original text.</p>
+      <div id="textFields" class="tgroup"></div>
+      <div class="actions"><button class="btn solid" type="submit" id="textSave">Save page text</button><a class="btn" href="/" target="_blank" rel="noopener">Preview store</a></div>
+    </form>
+  </section>
+  <section id="tabItems" aria-label="Items">
 
 <style>
 .photo{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center}
@@ -156,6 +175,7 @@ legend{font-weight:700;font-size:15px;margin-bottom:6px}
   <div id="listIn"></div>
   <div class="listhead"><h2>Sold</h2><span class="mt" id="countSold"></span></div>
   <div id="listSold"></div>
+  </section>
 </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -193,7 +213,7 @@ $('loginForm').addEventListener('submit',async e=>{
 });
 
 async function openApp(){$('login').hidden=true;$('app').hidden=false;
-  try{items=(await api('list')).products||[];draw()}catch(err){toast(err.message,true)}}
+  try{const [l,c]=await Promise.all([api('list'),api('content').catch(()=>({content:{}}))]);items=l.products||[];draw();drawText(c.content||{})}catch(err){toast(err.message,true)}}
 
 const thumb=p=>{const im=safeImg(p.img);return im?`<img src="${esc(im)}" alt="">`:`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="14" width="32" height="38" rx="6" fill="#4a4d53"/><path d="M16 22l-8 10 6 4 2-4M48 22l8 10-6 4-2-4" fill="#4a4d53"/></svg>`};
 function rowHtml(p){const tot=totalOf(p);
@@ -340,6 +360,27 @@ $('itemForm').addEventListener('submit',async e=>{
 });
 
 sizeRow('',1);
+/* page text */
+const TEXT=[
+ ['Top of the store',[['announce','Announcement bar (optional)','',140,false,'Shows in a strip across the top of the store. Leave empty to hide it.']]],
+ ['Hero',[['heroTitle','Headline','Resale streetwear, checked and ready to wear',90],['heroText','Intro','Hoodies, jackets and sneakers, each one inspected, cleaned and graded before it hits the rail. New drops every Friday.',320,true],['heroBtn1','First button',"Shop this week's drop",32],['heroBtn2','Second button','See the next drop',32]]],
+ ['Shop',[['shopTitle','Title',"This week's drop",60],['shopNote','Line under the title','The Sp5der hoodie is a real listing. Everything else is a made-up sample with placeholder art.',220,true]]],
+ ['Friday drop band',[['dropTitle','Headline','New drop every Friday at noon',70],['dropText','Text after the next drop date','Every piece is one of one, so the good stuff goes in the first hour.',220,true],['dropBtn','Button',"See what's left",32]]],
+ ['Footer',[['footTag','Tagline','Graded resale streetwear and sneakers. Drops every Friday at noon.',160,true],['footNote','Small note','Demo store: sample listings and contact details are placeholders.',200,true],['visit','Visit: one line each','412 Mercer Ave\nThu to Sun, 11am to 7pm',160,true],['contact','Contact: one line each','hello@dripvault.example\n(555) 014-2260',160,true]]]
+];
+const DEF={};TEXT.forEach(([,fs])=>fs.forEach(f=>DEF[f[0]]=f[2]));
+function drawText(c){
+  $('textFields').innerHTML=TEXT.map(([g,fs])=>`<h3>${esc(g)}</h3>`+fs.map(([k,label,def,max,ml,hint])=>`<div class="f"><label for="tx-${k}">${esc(label)}</label>${ml?`<textarea id="tx-${k}" maxlength="${max}" rows="3"></textarea>`:`<input id="tx-${k}" maxlength="${max}">`}${hint?`<p class="hint">${esc(hint)}</p>`:''}</div>`).join('')).join('');
+  Object.keys(DEF).forEach(k=>{const el=$('tx-'+k);el.value=typeof c[k]==='string'?c[k]:DEF[k];el.placeholder=DEF[k].split('\n')[0]||'Leave empty to hide'})}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;
+  document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  $('tabItems').hidden=b.dataset.tab!=='items';$('tabText').hidden=b.dataset.tab!=='text'});
+$('textForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;$('textSave').disabled=true;$('textSave').textContent='Saving…';
+  const content={};Object.keys(DEF).forEach(k=>{const v=$('tx-'+k).value.trim();if(v&&v!==DEF[k])content[k]=v});
+  try{const d=await api('save-content',{content});drawText(d.content||{});toast('Page text saved, it\'s live')}catch(err){toast(err.message,true)}
+  finally{busy=false;$('textSave').disabled=false;$('textSave').textContent='Save page text'}});
+drawText({});
+
 if(key)api('check').then(openApp).catch(()=>logout());
 }
 </script>

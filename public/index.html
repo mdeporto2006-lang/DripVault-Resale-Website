@@ -82,6 +82,10 @@ nav a.lk:hover{text-decoration:underline;text-underline-offset:4px}
 }
 @media(min-width:1400px){.hero{padding-left:calc((100vw - 1240px)/2)}}
 </style>
+<style>
+.announce{background:var(--chromeBtn);color:#0b0b0d;text-align:center;font-weight:700;font-size:15px;padding:10px max(5vw,16px);position:relative;z-index:4}
+</style>
+<div class="announce" data-k="announce" role="note" hidden></div>
 <header class="top" id="top">
   <nav aria-label="Main">
     <a class="logo" href="#top">DRIPVAULT</a>
@@ -89,14 +93,14 @@ nav a.lk:hover{text-decoration:underline;text-underline-offset:4px}
     <button class="bagbtn" id="openBag" aria-label="Open bag">Bag <b id="bagCount">0</b></button>
   </nav>
   <section class="hero" aria-label="Intro">
-    <h1>Resale streetwear, checked and ready to wear</h1>
+    <h1 data-k="heroTitle">Resale streetwear, checked and ready to wear</h1>
     <div class="hv">
       <video id="heroVid" src="media/hero.mp4" poster="media/hero-start.jpg" muted loop playsinline preload="auto" aria-label="Liquid chrome dripping down and pooling on a dark floor"></video>
       <div class="fade"></div>
     </div>
     <div class="lede">
-      <p>Hoodies, jackets and sneakers, each one inspected, cleaned and graded before it hits the rail. New drops every Friday.</p>
-      <div class="cta"><a class="btn solid" href="#shop">Shop this week's drop</a><a class="btn" href="#drop">See the next drop</a></div>
+      <p data-k="heroText">Hoodies, jackets and sneakers, each one inspected, cleaned and graded before it hits the rail. New drops every Friday.</p>
+      <div class="cta"><a class="btn solid" href="#shop" data-k="heroBtn1">Shop this week's drop</a><a class="btn" href="#drop" data-k="heroBtn2">See the next drop</a></div>
     </div>
     <div class="stats"><div class="stat"><b id="stAvail">11</b><span>pieces in this drop</span></div><div class="stat"><b id="stSave">37%</b><span>under retail, on average</span></div><div class="stat"><b id="stFrom">$34</b><span>lowest price right now</span></div></div>
   </section>
@@ -164,7 +168,7 @@ select,input{font:16px Epilogue,sans-serif;color:var(--ink);background:var(--car
 <section class="band" id="shop">
   <div class="wrap">
     <div class="shophead">
-      <div><h2>This week's drop</h2><p class="note">The Sp5der hoodie is a real listing. Everything else is a made-up sample with placeholder art.</p></div>
+      <div><h2 data-k="shopTitle">This week's drop</h2><p class="note" data-k="shopNote">The Sp5der hoodie is a real listing. Everything else is a made-up sample with placeholder art.</p></div>
       <span class="meta" id="resultCount" aria-live="polite"></span>
     </div>
     <div class="filters">
@@ -196,9 +200,9 @@ select,input{font:16px Epilogue,sans-serif;color:var(--ink);background:var(--car
 <section class="dropband" id="drop" aria-label="Weekly drop">
   <div class="dv"><video id="dropVid" src="media/drop.mp4" poster="media/drop-start.jpg" muted loop playsinline preload="metadata" aria-label="Liquid chrome pouring onto a mirror floor and setting into columns"></video></div>
   <div class="dtext">
-    <h2>New drop every Friday at noon</h2>
-    <p>Next one: <span class="when" id="nextDrop">Friday at 12:00 PM</span>. Every piece is one of one, so the good stuff goes in the first hour.</p>
-    <div class="cta"><a class="btn solid" href="#shop">See what's left</a></div>
+    <h2 data-k="dropTitle">New drop every Friday at noon</h2>
+    <p>Next one: <span class="when" id="nextDrop">Friday at 12:00 PM</span>. <span data-k="dropText">Every piece is one of one, so the good stuff goes in the first hour.</span></p>
+    <div class="cta"><a class="btn solid" href="#shop" data-k="dropBtn">See what's left</a></div>
   </div>
 </section>
 
@@ -219,9 +223,9 @@ footer{background:#121316;border-top:1px solid var(--line)}
 <footer>
   <svg class="edge" aria-hidden="true"><defs><pattern id="drip3" href="#drip" x="40"/></defs><rect width="100%" height="120" fill="url(#drip3)"/></svg>
   <div class="band wrap foot">
-    <div><span class="logo">DRIPVAULT</span><p>Graded resale streetwear and sneakers. Drops every Friday at noon.</p><p class="fine">Demo store: sample listings and contact details are placeholders.</p><p class="fine"><a class="admin-link" href="/admin">Admin</a></p></div>
-    <div><h3>Visit</h3><p>412 Mercer Ave<br>Thu to Sun, 11am to 7pm</p></div>
-    <div><h3>Contact</h3><p>hello@dripvault.example<br>(555) 014-2260</p></div>
+    <div><span class="logo">DRIPVAULT</span><p data-k="footTag">Graded resale streetwear and sneakers. Drops every Friday at noon.</p><p class="fine" data-k="footNote">Demo store: sample listings and contact details are placeholders.</p><p class="fine"><a class="admin-link" href="/admin">Admin</a></p></div>
+    <div><h3>Visit</h3><p data-k="visit" data-ml>412 Mercer Ave<br>Thu to Sun, 11am to 7pm</p></div>
+    <div><h3>Contact</h3><p data-k="contact" data-ml>hello@dripvault.example<br>(555) 014-2260</p></div>
   </div>
 </footer>
 
@@ -506,13 +510,19 @@ function normSizes(x){const raw=Array.isArray(x.sizes)?x.sizes:[{s:x.s,q:x.sold?
 function norm(x){if(!x||typeof x!=='object')return null;const id=Number(x.id);const p=num(x.p);if(!Number.isFinite(id)||!p)return null;
   const sizes=normSizes(x),total=sizes.reduce((n,z)=>n+z.q,0);
   return {id,n:str(x.n)||'Untitled',b:str(x.b),t:str(x.t,12),c:str(x.c,20),sizes,total,cond:str(x.cond,20),p,was:num(x.was),r:num(x.r),sale:str(x.sale,24),img:str(x.img,400),d:Number(x.d)||0,sold:total===0}}
+function applyText(c){if(!c||typeof c!=='object')return;
+  document.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k,v=typeof c[k]==='string'?c[k].trim():'';
+    if(k==='announce'){el.textContent=v;el.hidden=!v;return}
+    if(!v)return;
+    if(el.hasAttribute('data-ml')){el.textContent='';v.split('\n').slice(0,6).forEach((line,i)=>{if(i)el.appendChild(document.createElement('br'));el.appendChild(document.createTextNode(line))})}
+    else el.textContent=v.replace(/\s*\n\s*/g,' ')})}
 function boot(list){P=list.map(norm).filter(Boolean);
   bag=[...new Set(bag.map(k=>{if(typeof k==='number'){const p=P.find(x=>x.id===k);const z=p&&p.sizes.find(y=>y.q>0);return z?bkey(k,z.s):''}return String(k)}))]
     .filter(k=>{const [id,sz]=bparse(k);const p=P.find(x=>x.id===id);return p&&qtyOf(p,sz)>0});save();stats();sizes();render();renderBag()}
 $('grid').innerHTML='<p class="empty">Loading the rail…</p>';
 {const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),6000);
  fetch('/api/products',{signal:ctl.signal,cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r.status))
-  .then(d=>{clearTimeout(tm);boot(Array.isArray(d&&d.products)?d.products:SEED)}).catch(()=>boot(SEED));}
+  .then(d=>{clearTimeout(tm);try{applyText(d&&d.content)}catch(e){}boot(Array.isArray(d&&d.products)?d.products:SEED)}).catch(()=>boot(SEED));}
 }
 </script>
 </body>

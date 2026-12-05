@@ -4,9 +4,11 @@
 //   { action: 'save', products: [...] }      -> replaces the item list
 //   { action: 'upload', type, data }         -> stores a photo (base64), returns its URL
 //   { action: 'delete-image', url }          -> removes a photo that is no longer used
+//   { action: 'content' }                    -> current page text
+//   { action: 'save-content', content }      -> replaces the page text (empty fields use the built-in wording)
 import { put, del } from '@vercel/blob';
 import { timingSafeEqual, randomBytes } from 'node:crypto';
-import { readProducts, writeProducts, cleanItem } from './_store.js';
+import { readProducts, writeProducts, cleanItem, readContent, writeContent, cleanContent } from './_store.js';
 
 export const config = { api: { bodyParser: { sizeLimit: '4mb' } } };
 
@@ -58,6 +60,14 @@ export default async function handler(req, res) {
         const url = String(body.url || '');
         if (/^https:\/\/[a-z0-9.-]+\.public\.blob\.vercel-storage\.com\/products\//i.test(url)) await del(url);
         return res.status(200).json({ ok: true });
+      }
+      case 'content':
+        return res.status(200).json({ content: await readContent() });
+      case 'save-content': {
+        if (!body.content || typeof body.content !== 'object') return res.status(400).json({ error: 'Bad page text' });
+        const content = cleanContent(body.content);
+        await writeContent(content);
+        return res.status(200).json({ ok: true, content });
       }
       default:
         return res.status(400).json({ error: 'Unknown action' });
