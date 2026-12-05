@@ -32,6 +32,8 @@ export const CONTENT_FIELDS = {
   shopTitle: 60, shopNote: 220, dropTitle: 70, dropText: 220, dropBtn: 32,
   footTag: 160, footNote: 200, visit: 160, contact: 160,
 };
+// Templates the admin can pick for the announcement bar.
+export const ANNOUNCE_STYLES = ['chrome', 'ticker'];
 
 export async function readContent() {
   const { blobs } = await list({ prefix: CONTENT_KEY, limit: 5 });
@@ -50,6 +52,8 @@ export function cleanContent(x) {
     const v = x[k].replace(/\r/g, '').split('\n').map((l) => l.trim()).join('\n').trim().slice(0, max);
     if (v) out[k] = v;
   }
+  // announcement bar template; 'chrome' is the default, so it isn't stored
+  if (ANNOUNCE_STYLES.includes(x.announceStyle) && x.announceStyle !== 'chrome') out.announceStyle = x.announceStyle;
   return out;
 }
 

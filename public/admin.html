@@ -71,6 +71,24 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#d9dde2}
   .tgroup{display:grid;gap:12px}
   .tgroup h3{font:700 13px Epilogue,sans-serif;color:var(--soft);margin:8px 0 0}
   .hint{font-size:13px;color:var(--soft);margin:0}
+  .annpick{border:0;padding:0;margin:0;display:grid;gap:8px}
+  .annpick legend{font-weight:700;font-size:15px;padding:0;margin-bottom:6px}
+  .annopt{display:grid;gap:8px;padding:10px;border:2px solid var(--line);border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .annopt:has(input:checked){border-color:#e6e9ed}
+  .annopt:has(input:focus-visible){outline:3px solid #e9ecf0;outline-offset:3px}
+  .annopt input{position:absolute;opacity:0;pointer-events:none}
+  .annhead{display:flex;align-items:center;gap:10px;font-weight:700}
+  .annhead small{display:block;font-weight:500;font-size:13px;color:var(--soft)}
+  .dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--soft);flex:none;display:grid;place-items:center}
+  .annopt:has(input:checked) .dot{border-color:#e6e9ed}
+  .annopt:has(input:checked) .dot::after{content:"";width:10px;height:10px;border-radius:50%;background:#e6e9ed}
+  .ap{border-radius:8px;overflow:hidden;color:#0b0b0d;white-space:nowrap;padding:8px 10px;font-size:13px;text-overflow:ellipsis}
+  .ap-chrome{background:var(--chrome);font-weight:700;text-align:center}
+  .ap-ticker{background:#7df9ff;font:400 15px/1.2 Anton,Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding-inline:0}
+  .ap-ticker .mv{display:flex;width:max-content;animation:apTick 12s linear infinite}
+  .ap-ticker .mv span{padding-right:20px}
+  .ap-ticker .mv span::after{content:"·";padding-left:20px}
+  @keyframes apTick{to{transform:translateX(-50%)}}
   </style>
   <div class="tabs" role="group" aria-label="Admin sections"><button class="btn" type="button" data-tab="items" aria-pressed="true">Items</button><button class="btn" type="button" data-tab="text" aria-pressed="false">Page text</button></div>
   <section id="tabText" hidden aria-label="Page text">
@@ -411,14 +429,26 @@ const TEXT=[
  ['Footer',[['footTag','Tagline','Graded resale streetwear and sneakers. Drops every Friday at noon.',160,true],['footNote','Small note','Demo store: sample listings and contact details are placeholders.',200,true],['visit','Visit: one line each','412 Mercer Ave\nThu to Sun, 11am to 7pm',160,true],['contact','Contact: one line each','hello@dripvault.example\n(555) 014-2260',160,true]]]
 ];
 const DEF={};TEXT.forEach(([,fs])=>fs.forEach(f=>DEF[f[0]]=f[2]));
+/* announcement bar templates; add more here (and in ANNOUNCE_STYLES in api/_store.js and the store's CSS) */
+const ANN_STYLES=[['chrome','Chrome strip','Still bar that matches the logo'],['ticker','Icy ticker','Ice-blue bar that scrolls']];
+const annPicker=()=>`<fieldset class="annpick"><legend>Announcement style</legend>`+ANN_STYLES.map(([v,name,note])=>
+  `<label class="annopt"><input type="radio" name="annStyle" value="${v}"><span class="annhead"><span class="dot" aria-hidden="true"></span><span>${esc(name)}<small>${esc(note)}</small></span></span><span class="ap ap-${v}" aria-hidden="true"></span></label>`).join('')+`</fieldset>`;
+function annPreview(){const v=($('tx-announce').value.trim()||'Your announcement here').replace(/\s*\n\s*/g,' ');
+  document.querySelectorAll('.ap').forEach(el=>{el.textContent='';
+    if(el.classList.contains('ap-ticker')){const mv=document.createElement('span');mv.className='mv';for(let i=0;i<4;i++){const s=document.createElement('span');s.textContent=v;mv.appendChild(s)}el.appendChild(mv)}
+    else el.textContent=v})}
 function drawText(c){
-  $('textFields').innerHTML=TEXT.map(([g,fs])=>`<h3>${esc(g)}</h3>`+fs.map(([k,label,def,max,ml,hint])=>`<div class="f"><label for="tx-${k}">${esc(label)}</label>${ml?`<textarea id="tx-${k}" maxlength="${max}" rows="3"></textarea>`:`<input id="tx-${k}" maxlength="${max}">`}${hint?`<p class="hint">${esc(hint)}</p>`:''}</div>`).join('')).join('');
-  Object.keys(DEF).forEach(k=>{const el=$('tx-'+k);el.value=typeof c[k]==='string'?c[k]:DEF[k];el.placeholder=DEF[k].split('\n')[0]||'Leave empty to hide'})}
+  $('textFields').innerHTML=TEXT.map(([g,fs])=>`<h3>${esc(g)}</h3>`+fs.map(([k,label,def,max,ml,hint])=>`<div class="f"><label for="tx-${k}">${esc(label)}</label>${ml?`<textarea id="tx-${k}" maxlength="${max}" rows="3"></textarea>`:`<input id="tx-${k}" maxlength="${max}">`}${hint?`<p class="hint">${esc(hint)}</p>`:''}</div>`+(k==='announce'?annPicker():'')).join('')).join('');
+  Object.keys(DEF).forEach(k=>{const el=$('tx-'+k);el.value=typeof c[k]==='string'?c[k]:DEF[k];el.placeholder=DEF[k].split('\n')[0]||'Leave empty to hide'});
+  const st=ANN_STYLES.some(s=>s[0]===c.announceStyle)?c.announceStyle:'chrome';
+  document.querySelector(`input[name=annStyle][value="${st}"]`).checked=true;
+  $('tx-announce').addEventListener('input',annPreview);annPreview()}
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;
   document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',x===b));
   $('tabItems').hidden=b.dataset.tab!=='items';$('tabText').hidden=b.dataset.tab!=='text'});
 $('textForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;$('textSave').disabled=true;$('textSave').textContent='Saving…';
   const content={};Object.keys(DEF).forEach(k=>{const v=$('tx-'+k).value.trim();if(v&&v!==DEF[k])content[k]=v});
+  const st=document.querySelector('input[name=annStyle]:checked');if(st&&st.value!=='chrome')content.announceStyle=st.value;
   try{const d=await api('save-content',{content});drawText(d.content||{});toast('Page text saved, it\'s live')}catch(err){toast(err.message,true)}
   finally{busy=false;$('textSave').disabled=false;$('textSave').textContent='Save page text'}});
 drawText({});
