@@ -84,6 +84,15 @@ nav a.lk:hover{text-decoration:underline;text-underline-offset:4px}
 </style>
 <style>
 .announce{background:var(--chromeBtn);color:#0b0b0d;text-align:center;font-weight:700;font-size:15px;padding:10px max(5vw,16px);position:relative;z-index:4}
+/* template: icy ticker (scrolls; a still ice bar when motion is reduced) */
+.announce.ice{background:#7df9ff;font:400 18px/1.2 Anton,Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.announce.ticker{padding:10px 0;overflow:hidden;white-space:nowrap;text-align:left}
+.announce .tk{display:flex;width:max-content;animation:annTick 20s linear infinite}
+.announce.ticker:hover .tk{animation-play-state:paused}
+.announce .tk span{padding-right:26px}
+.announce .tk span::after{content:"·";padding-left:26px}
+.announce .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@keyframes annTick{to{transform:translateX(-50%)}}
 </style>
 <div class="announce" data-k="announce" role="note" hidden></div>
 <header class="top" id="top">
@@ -514,9 +523,31 @@ function normSizes(x){const raw=Array.isArray(x.sizes)?x.sizes:[{s:x.s,q:x.sold?
 function norm(x){if(!x||typeof x!=='object')return null;const id=Number(x.id);const p=num(x.p);if(!Number.isFinite(id)||!p)return null;
   const sizes=normSizes(x),total=sizes.reduce((n,z)=>n+z.q,0);
   return {id,n:str(x.n)||'Untitled',b:str(x.b),t:str(x.t,12),c:str(x.c,20),sizes,total,cond:str(x.cond,20),p,was:num(x.was),r:num(x.r),sale:str(x.sale,24),color:COLOR_HEX[x.color]?x.color:'',img:str(x.img,400),d:Number(x.d)||0,sold:total===0}}
+/* announcement bar: 'chrome' (still strip) or 'ticker' (icy, scrolling) */
+let annFit=null;
+function renderAnnounce(el,v,style){
+  el.className='announce';el.textContent='';el.hidden=!v;
+  if(annFit){removeEventListener('resize',annFit.onResize);annFit=null}
+  if(!v)return;
+  if(style!=='ticker'){el.textContent=v;return}
+  el.classList.add('ice');
+  if(reduce){el.textContent=v;return}
+  el.classList.add('ticker');
+  const sr=document.createElement('span');sr.className='sr';sr.textContent=v;
+  const tk=document.createElement('div');tk.className='tk';tk.setAttribute('aria-hidden','true');
+  el.append(sr,tk);
+  const item=()=>{const s=document.createElement('span');s.textContent=v;return s};
+  /* two identical halves, each at least as wide as the screen, so the -50% loop is seamless; speed stays the same for short or long text */
+  const fit=()=>{tk.textContent='';const one=item();tk.appendChild(one);
+    const w=one.getBoundingClientRect().width||200,n=Math.max(1,Math.ceil(Math.max(innerWidth,screen.width||0)/w));
+    for(let i=1;i<n*2;i++)tk.appendChild(item());
+    tk.style.animationDuration=Math.max(8,(n*w)/70).toFixed(1)+'s'};
+  let t;annFit={onResize:()=>{clearTimeout(t);t=setTimeout(fit,200)}};
+  addEventListener('resize',annFit.onResize);
+  fit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(tk.isConnected)fit()})}
 function applyText(c){if(!c||typeof c!=='object')return;
   document.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k,v=typeof c[k]==='string'?c[k].trim():'';
-    if(k==='announce'){el.textContent=v;el.hidden=!v;return}
+    if(k==='announce'){renderAnnounce(el,v.replace(/\s*\n\s*/g,' '),c.announceStyle);return}
     if(!v)return;
     if(el.hasAttribute('data-ml')){el.textContent='';v.split('\n').slice(0,6).forEach((line,i)=>{if(i)el.appendChild(document.createElement('br'));el.appendChild(document.createTextNode(line))})}
     else el.textContent=v.replace(/\s*\n\s*/g,' ')})}
