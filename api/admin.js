@@ -4,11 +4,13 @@
 //   { action: 'save', products: [...] }      -> replaces the item list
 //   { action: 'upload', type, data }         -> stores a photo (base64), returns its URL
 //   { action: 'delete-image', url }          -> removes a photo that is no longer used
+//   { action: 'orders' }                     -> paid orders, newest first
 //   { action: 'content' }                    -> current page text
 //   { action: 'save-content', content }      -> replaces the page text (empty fields use the built-in wording)
 import { put, del } from '@vercel/blob';
 import { timingSafeEqual, randomBytes } from 'node:crypto';
 import { readProducts, writeProducts, cleanItem, readContent, writeContent, cleanContent } from './_store.js';
+import { readOrders } from './_orders.js';
 
 export const config = { api: { bodyParser: { sizeLimit: '4mb' } } };
 
@@ -61,6 +63,8 @@ export default async function handler(req, res) {
         if (/^https:\/\/[a-z0-9.-]+\.public\.blob\.vercel-storage\.com\/products\//i.test(url)) await del(url);
         return res.status(200).json({ ok: true });
       }
+      case 'orders':
+        return res.status(200).json({ orders: await readOrders() });
       case 'content':
         return res.status(200).json({ content: await readContent() });
       case 'save-content': {

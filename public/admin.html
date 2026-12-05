@@ -66,7 +66,7 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#d9dde2}
   </div>
   <style>
   .tabs{display:flex;gap:8px;margin-bottom:16px}
-  .tabs button{flex:1}
+  .tabs button{flex:1;white-space:nowrap;padding:0 10px;font-size:15px}
   .tabs button[aria-pressed=true]{background:var(--chrome);color:#0b0b0d;border-color:#e6e9ed}
   .tgroup{display:grid;gap:12px}
   .tgroup h3{font:700 13px Epilogue,sans-serif;color:var(--soft);margin:8px 0 0}
@@ -90,7 +90,19 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:#d9dde2}
   .ap-ticker .mv span::after{content:"·";padding-left:20px}
   @keyframes apTick{to{transform:translateX(-50%)}}
   </style>
-  <div class="tabs" role="group" aria-label="Admin sections"><button class="btn" type="button" data-tab="items" aria-pressed="true">Items</button><button class="btn" type="button" data-tab="text" aria-pressed="false">Page text</button></div>
+  <div class="tabs" role="group" aria-label="Admin sections"><button class="btn" type="button" data-tab="items" aria-pressed="true">Items</button><button class="btn" type="button" data-tab="text" aria-pressed="false">Page text</button><button class="btn" type="button" data-tab="orders" aria-pressed="false">Orders</button></div>
+  <style>
+  .order{padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:10px;display:grid;gap:6px}
+  .order .top2{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:baseline}
+  .order .amt{font:400 22px/1 Anton,sans-serif;white-space:nowrap}
+  .order ul{margin:0;padding-left:18px}
+  .order .addr{color:var(--soft);font-size:14px;white-space:pre-line}
+  .testtag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid #ffd27a;color:#ffd27a;margin-left:6px}
+  </style>
+  <section id="tabOrders" hidden aria-label="Orders">
+    <div class="listhead" style="margin-top:0"><h2>Orders</h2><button class="btn sm" type="button" id="refreshOrders">Refresh</button></div>
+    <div id="orderList"><p class="empty">Loading orders…</p></div>
+  </section>
   <section id="tabText" hidden aria-label="Page text">
     <form id="textForm" class="panel" novalidate>
       <h2 style="font-size:26px">Page text</h2>
@@ -445,7 +457,17 @@ function drawText(c){
   $('tx-announce').addEventListener('input',annPreview);annPreview()}
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;
   document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',x===b));
-  $('tabItems').hidden=b.dataset.tab!=='items';$('tabText').hidden=b.dataset.tab!=='text'});
+  $('tabItems').hidden=b.dataset.tab!=='items';$('tabText').hidden=b.dataset.tab!=='text';$('tabOrders').hidden=b.dataset.tab!=='orders';if(b.dataset.tab==='orders')loadOrders()});
+/* orders */
+const when=iso=>{try{return new Date(iso).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return ''}};
+function addr(a){if(!a)return '';return [a.line1,a.line2,[a.city,a.state,a.postal_code].filter(Boolean).join(' '),a.country].filter(Boolean).join('\n')}
+async function loadOrders(){$('orderList').innerHTML='<p class="empty">Loading orders…</p>';
+  try{const d=await api('orders');const os=d.orders||[];
+    $('orderList').innerHTML=os.length?os.map(o=>`<div class="order"><div class="top2"><strong>${esc(o.name||'Customer')}${o.live?'':'<span class="testtag">Test</span>'}</strong><span class="amt">${usd(Number(o.total)||0)}</span></div>
+      <div class="mt">${esc(when(o.at))}${o.email?' · '+esc(o.email):''}${o.shipping?' · shipping '+usd(Number(o.shipping)):' · free shipping'}</div>
+      <ul>${(o.items||[]).map(i=>`<li>${esc(i.n)} · Size ${esc(i.s)}</li>`).join('')}</ul>${o.address?`<div class="addr">${esc(addr(o.address))}</div>`:''}</div>`).join(''):'<p class="empty">No orders yet. They show up here as soon as someone pays.</p>'}
+  catch(err){$('orderList').innerHTML=`<p class="empty">${esc(err.message)}</p>`}}
+$('refreshOrders').addEventListener('click',loadOrders);
 $('textForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;$('textSave').disabled=true;$('textSave').textContent='Saving…';
   const content={};Object.keys(DEF).forEach(k=>{const v=$('tx-'+k).value.trim();if(v&&v!==DEF[k])content[k]=v});
   const st=document.querySelector('input[name=annStyle]:checked');if(st&&st.value!=='chrome')content.announceStyle=st.value;

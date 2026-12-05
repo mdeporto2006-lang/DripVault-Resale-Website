@@ -95,6 +95,11 @@ nav a.lk:hover{text-decoration:underline;text-underline-offset:4px}
 @media(min-width:1400px){.hero{padding-left:calc((100vw - 1240px)/2)}}
 </style>
 <style>
+.orderok{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:40;width:min(520px,calc(100% - 32px));background:var(--chromeBtn);color:#0b0b0d;border-radius:20px;padding:16px 18px;box-shadow:0 14px 40px #000c;display:grid;gap:6px}
+.orderok[hidden]{display:none}
+.orderok h2{font:400 26px/1.1 Anton,sans-serif}
+.orderok p{margin:0}
+.orderok button{justify-self:start;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid #0b0b0d;background:none;color:#0b0b0d;font:700 15px Epilogue,sans-serif;cursor:pointer;margin-top:4px}
 .announce{background:var(--chromeBtn);color:#0b0b0d;text-align:center;font-weight:700;font-size:15px;padding:10px max(5vw,16px);position:relative;z-index:4}
 /* template: icy ticker (scrolls; a still ice bar when motion is reduced) */
 .announce.ice{background:#7df9ff;font:400 18px/1.2 Anton,Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase}
@@ -107,6 +112,7 @@ nav a.lk:hover{text-decoration:underline;text-underline-offset:4px}
 @keyframes annTick{to{transform:translateX(-50%)}}
 </style>
 <div class="searchbar" id="searchBar" role="search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Search brand, item, color or size" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search the store"><button type="button" class="done" id="closeSearch">Done</button></div>
+<div class="orderok" id="orderOk" role="status" hidden><h2 id="okTitle">Order placed</h2><p id="okText">Thanks! Your receipt is on its way.</p><button type="button" id="okClose">Keep shopping</button></div>
 <div class="announce" data-k="announce" role="note" hidden></div>
 <header class="top" id="top">
   <nav aria-label="Main">
@@ -491,7 +497,7 @@ function renderBag(){
   $('sum').innerHTML=`<div><span>Subtotal</span><span>${usd(sub)}</span></div><div><span>Shipping</span><span>${sub===0?'–':ship?usd(ship):'Free'}</span></div>
   ${sub>0&&sub<150?`<p class="msg">Add ${usd(150-sub)} more for free shipping.</p>`:''}
   <div class="tot"><span>Total</span><span>${usd(sub+ship)}</span></div>
-  <button class="btn solid" type="button" id="checkout" ${items.length?'':'disabled'}>Checkout</button><p class="msg" id="coMsg"></p>`;
+  <button class="btn solid" type="button" id="checkout" ${items.length?'':'disabled'}>Checkout</button><p class="msg" id="coMsg" role="status"></p><p class="msg">Payments are handled securely by Stripe. Shipping is added at checkout.</p>`;
 }
 function toggle(k){const on=!bag.includes(k),[id,sz]=bparse(k);setBag(k,on);const b=document.querySelector(`.add[data-id="${id}"]`);if(b&&!b.disabled&&b.dataset.s===sz){b.dataset.in=on;setLabel(b,on?'Remove from bag':'Add to bag')}}
 
@@ -531,7 +537,19 @@ $('grid').addEventListener('click',e=>{
 $('openBag').addEventListener('click',openBag);$('closeBag').addEventListener('click',closeBag);scrim.addEventListener('click',closeBag);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawer.classList.contains('on'))closeBag()});
 drawer.addEventListener('click',e=>{const r=e.target.closest('[data-rm]');if(r){toggle(r.dataset.rm);return}
-  if(e.target.id==='checkout')$('coMsg').textContent='Checkout isn\'t connected in this demo, so no payment was taken.'});
+  if(e.target.id==='checkout')startCheckout(e.target)});
+/* checkout: the server checks stock and prices, then hands over to Stripe's payment page */
+async function startCheckout(btn){
+  if(!bag.length)return;btn.disabled=true;btn.textContent='Opening secure checkout…';$('coMsg').textContent='';
+  try{
+    const r=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:bag})});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok&&d.url&&/^https:\/\/checkout\.stripe\.com\//.test(d.url)){location.href=d.url;return}
+    if(r.status===409&&Array.isArray(d.gone)){bag=bag.filter(k=>!d.gone.includes(k));save();renderBag();render()}
+    $('coMsg').textContent=d.error||'Checkout is not available right now.';
+  }catch(err){$('coMsg').textContent='Could not reach checkout. Check your connection and try again.'}
+  const b=$('checkout');if(b){b.disabled=!bag.length;b.textContent='Checkout'}
+}
 
 /* hero video: loops forever; a still frame for reduced motion */
 const hv=$('heroVid');
@@ -591,9 +609,20 @@ function boot(list){P=list.map(norm).filter(Boolean);
   bag=[...new Set(bag.map(k=>{if(typeof k==='number'){const p=P.find(x=>x.id===k);const z=p&&p.sizes.find(y=>y.q>0);return z?bkey(k,z.s):''}return String(k)}))]
     .filter(k=>{const [id,sz]=bparse(k);const p=P.find(x=>x.id===id);return p&&qtyOf(p,sz)>0});save();stats();sizes();render();renderBag()}
 $('grid').innerHTML='<p class="empty">Loading the rail…</p>';
-{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),6000);
+function loadItems(){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),6000);
  fetch('/api/products',{signal:ctl.signal,cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r.status))
   .then(d=>{clearTimeout(tm);try{applyText(d&&d.content)}catch(e){}boot(Array.isArray(d&&d.products)?d.products:SEED)}).catch(()=>boot(SEED));}
+$('okClose').addEventListener('click',()=>{$('orderOk').hidden=true});
+{const u=new URLSearchParams(location.search),st=u.get('order'),sid=u.get('session_id');
+ if(st)history.replaceState(null,'',location.pathname+location.hash);
+ if(st==='done'&&sid&&/^cs_(test|live)_[A-Za-z0-9]+$/.test(sid)){
+   $('okTitle').textContent='Confirming your order…';$('okText').textContent='One moment.';$('orderOk').hidden=false;$('okClose').hidden=true;
+   fetch('/api/confirm?session_id='+encodeURIComponent(sid),{cache:'no-store'}).then(r=>r.json()).then(d=>{
+     if(d.paid){bag=[];save();$('okTitle').textContent='Order placed';$('okText').textContent=d.email?`Thanks! Your receipt is on its way to ${d.email}.`:'Thanks! Your receipt is on its way.'}
+     else{$('okTitle').textContent='Payment not finished';$('okText').textContent="Your card wasn't charged. Your bag is still saved."}
+   }).catch(()=>{$('okTitle').textContent='Order received';$('okText').textContent="We couldn't confirm it on this page, but Stripe will email your receipt."})
+   .finally(()=>{$('okClose').hidden=false;loadItems()});
+ }else{loadItems();if(st==='cancelled')setTimeout(()=>{openBag();$('coMsg').textContent='Checkout cancelled. Your bag is saved.'},400)}}
 }
 </script>
 </body>
