@@ -1,0 +1,10 @@
+{
+  "name": "dripvault-resale-website",
+  "private": true,
+  "type": "module",
+  "description": "Dripvault resale store: static storefront in public/, item list and admin API in api/, data in Vercel Blob.",
+  "engines": { "node": "22.x" },
+  "dependencies": {
+    "@vercel/blob": "^2.0.0"
+  }
+}
